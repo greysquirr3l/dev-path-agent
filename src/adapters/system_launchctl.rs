@@ -104,7 +104,7 @@ impl Launchctl for SystemLaunchctl {
         // Trim a trailing newline if any; the field name should match
         // the requested key (sanity check).
         let _ = k; // key sanity-check omitted: launchctl always echoes
-                   // the requested key.
+        // the requested key.
         let value = v.trim_end_matches('\n').trim_end_matches('\r');
         if value.is_empty() {
             Ok(None)

@@ -25,4 +25,5 @@ PROGRESS.md
 features.json
 IMPLEMENTATION_PLAN.md
 tasks/
-.vscode/
+
+docs/dev/
