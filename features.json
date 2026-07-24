@@ -69,31 +69,31 @@
       "id": "T03",
       "slug": "deny-config",
       "title": "deny.toml \u2014 advisories, licenses, bans, sources",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "cargo deny --all-features check exits 0",
-          "passes": false
+          "passes": true
         },
         {
           "label": "deny.toml explicitly enables advisory fetch (db.fetch = true)",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -101,31 +101,31 @@
       "id": "T04",
       "slug": "ci-workflows",
       "title": "GitHub Actions: full preflight on every push, auto-tag + release",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "YAML parses for all three workflow files",
-          "passes": false
+          "passes": true
         },
         {
           "label": "release.yml has on: workflow_run explicitly pointing at auto-tag.yml",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -133,31 +133,31 @@
       "id": "T05",
       "slug": "domain-error",
       "title": "src/domain/error.rs \u2014 DomainError enum via thiserror",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "Every variant has a non-trivial Display message",
-          "passes": false
+          "passes": true
         },
         {
           "label": "grep confirms no use std::process and no use std::env in src/domain/error.rs",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -165,31 +165,31 @@
       "id": "T06",
       "slug": "domain-path-builder",
       "title": "src/domain/path.rs \u2014 pure PATH builder with curated + extra-paths config",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "All seven test scenarios from test_hints exist and pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "Candidate lists are const slices, trivially auditable",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -197,31 +197,31 @@
       "id": "T07",
       "slug": "domain-merge-tier",
       "title": "src/domain/tier.rs \u2014 Tier enum + merge() function",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "Display impls are unit-tested (the lowercase string is the contract)",
-          "passes": false
+          "passes": true
         },
         {
           "label": "merge() is fully pure \u2014 no fs:: calls in tier.rs",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -229,31 +229,31 @@
       "id": "T08",
       "slug": "adapter-port-traits",
       "title": "src/ports/ \u2014 consumer-owned port traits (Launchctl, Plist, Env)",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "grep confirms SystemLaunchctl / SystemEnv / PlistPlistCrate impls are NOT in this task \u2014 only trait declarations",
-          "passes": false
+          "passes": true
         },
         {
           "label": "All traits compile with `dyn Trait` usage (proves object-safety)",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -261,31 +261,31 @@
       "id": "T09",
       "slug": "adapter-system-env",
       "title": "src/adapters/system_env.rs \u2014 SystemEnv real impl",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "grep confirms zero `std::env::var` calls outside `from_env`",
-          "passes": false
+          "passes": true
         },
         {
           "label": "All defaults are documented in a doc comment on the struct",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -293,31 +293,31 @@
       "id": "T10",
       "slug": "adapter-system-launchctl",
       "title": "src/adapters/system_launchctl.rs \u2014 SystemLaunchctl real impl",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "grep confirms no `std::process::Command::new` with launchctl outside this module",
-          "passes": false
+          "passes": true
         },
         {
           "label": "Stub integration test passes and asserts both argv and error propagation",
-          "passes": false
+          "passes": true
         }
       ]
     },
@@ -325,31 +325,31 @@
       "id": "T11",
       "slug": "homebrew-discovery",
       "title": "src/adapters/homebrew.rs \u2014 keg-only formula discovery via filesystem",
-      "passes": false,
+      "passes": true,
       "criteria": [
         {
           "label": "build succeeds",
-          "passes": false
+          "passes": true
         },
         {
           "label": "all tests pass",
-          "passes": false
+          "passes": true
         },
         {
           "label": "linter clean",
-          "passes": false
+          "passes": true
         },
         {
           "label": "implementation matches goal",
-          "passes": false
+          "passes": true
         },
         {
           "label": "grep confirms no Command/subprocess usage in src/adapters/homebrew.rs",
-          "passes": false
+          "passes": true
         },
         {
           "label": "All seven test scenarios from test_hints exist and pass",
-          "passes": false
+          "passes": true
         }
       ]
     },
