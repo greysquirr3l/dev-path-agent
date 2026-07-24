@@ -16,3 +16,4 @@ Cargo.lock.bak
 # Coraline / VS Code agent metadata. Re-generatable from `.coraline/`.
 .coraline/
 .vscode/
+.vscode/
