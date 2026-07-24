@@ -1,0 +1,14 @@
+/Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/deps/thiserror-6d936cd1116d2d14.d: /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/lib.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/aserror.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/display.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/var.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/private.rs /Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/build/thiserror-91686d84f92fd25a/out/private.rs
+
+/Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/deps/libthiserror-6d936cd1116d2d14.rlib: /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/lib.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/aserror.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/display.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/var.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/private.rs /Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/build/thiserror-91686d84f92fd25a/out/private.rs
+
+/Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/deps/libthiserror-6d936cd1116d2d14.rmeta: /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/lib.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/aserror.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/display.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/var.rs /Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/private.rs /Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/build/thiserror-91686d84f92fd25a/out/private.rs
+
+/Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/lib.rs:
+/Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/aserror.rs:
+/Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/display.rs:
+/Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/var.rs:
+/Users/nickcampbell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.19/src/private.rs:
+/Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/build/thiserror-91686d84f92fd25a/out/private.rs:
+
+# env-dep:OUT_DIR=/Users/nickcampbell/Projects/rust/dev-path-agent/target/debug/build/thiserror-91686d84f92fd25a/out

@@ -1,0 +1,84 @@
+[package]
+name        = "dev-path-agent"
+version     = "0.1.0"
+edition     = "2024"
+rust-version = "1.96"
+description = "macOS LaunchAgent that exports a complete developer PATH to launchd so GUI apps inherit the login shell PATH."
+license     = "MIT"
+repository  = "https://github.com/greysquirr3l/dev-path-agent"
+authors     = ["Nick Campbell <s0ma@protomail.com>"]
+categories  = ["command-line-utilities", "development-tools::build-utils"]
+keywords    = ["macos", "launchd", "path", "developer", "environment"]
+
+[[bin]]
+name = "dev-path-agent"
+path = "src/main.rs"
+
+[lib]
+name = "dev_path"
+path = "src/lib.rs"
+
+[features]
+# Exposes the recording mock adapters (MockLaunchctl, MockEnv, MockPlist) so
+# integration tests under tests/ can use them without #[cfg(test)] gymnastics.
+default = []
+test = []
+
+[dependencies]
+clap = { version = "4", features = ["derive", "env"] }
+thiserror = "2.0.19"
+anyhow = "1"
+tempfile = "3"
+wait-timeout = "0.2"
+plist = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-appender = "0.2"
+blake3 = "1"
+
+[dev-dependencies]
+assert_cmd = "2"
+predicates = "3"
+tracing-test = "0.2"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+
+# ─── Lints ────────────────────────────────────────────────────────────────────
+# Full nick.md-style clippy profile. Mirrors the preflight `lint` command in
+# wiggum-plan.toml. Project-wide hard-deny set covers unwrap/expect/panic and
+# index-slicing panics — the deny-stance is non-negotiable per nick.md and the
+# ovid-core precedent. See src/domain/error.rs for the DomainError pattern
+# that replaces unwrap/expect throughout this codebase.
+
+[lints.clippy]
+all                   = { level = "warn",   priority = -1 }
+pedantic              = { level = "warn",   priority = -1 }
+nursery               = { level = "warn",   priority = -1 }
+cargo                 = { level = "warn",   priority = -1 }
+perf                  = { level = "warn",   priority = -1 }
+
+# Pedantic lints that fire on legitimate patterns in this codebase.
+module_name_repetitions = { level = "allow", priority = -2 }
+must_use_candidate      = { level = "allow", priority = -2 }
+missing_errors_doc      = { level = "allow", priority = -2 }
+missing_panics_doc      = { level = "allow", priority = -2 }
+missing_const_for_fn    = { level = "allow", priority = -2 }
+struct_excessive_bools  = { level = "allow", priority = -2 }
+multiple_crate_versions = { level = "allow", priority = -2 }
+redundant_pub_crate     = { level = "allow", priority = -2 }
+
+# Project-wide hard deny.
+unwrap_used           = { level = "deny", priority = -3 }
+expect_used           = { level = "deny", priority = -3 }
+panic                 = { level = "deny", priority = -3 }
+indexing_slicing      = { level = "deny", priority = -3 }
+cast_ptr_alignment    = { level = "deny", priority = -3 }
+suspicious            = { level = "deny", priority = -3 }
+
+[lints.rust]
+unsafe_code    = "deny"
+unused_imports = "warn"
+dead_code      = "warn"
