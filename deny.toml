@@ -1,0 +1,104 @@
+# cargo-deny configuration for dev-path-agent.
+#
+# Pinned to cargo-deny 0.19.9. Run with:
+#
+#   cargo deny --all-features check
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# STALE-CACHE WARNING (from nick.md → "cargo-deny advisory database gotcha"):
+# ─────────────────────────────────────────────────────────────────────────────
+# Local `cargo deny check` can use a STALE advisory database and report
+# `warning[advisory-not-detected]` for an advisory that is still real. CI
+# always fetches fresh advisories, so the advisory fires in CI but not locally.
+#
+# Before removing an `ignore` entry from `[advisories]`, run:
+#
+#   cargo deny --all-features check
+#
+# **with network access** and confirm the advisory is genuinely gone from the
+# dep graph, not just absent from the local cache.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Output: keep feature edges in inclusion graphs at depth 1 (one feature
+# resolution deep is enough to identify the source of a violation).
+[output]
+feature-depth = 1
+
+# Graph: scope the check to all features of every workspace target.
+[graph]
+all-features = true
+
+# ─── Advisories ───────────────────────────────────────────────────────────────
+# Use the official RustSec advisory database. cargo-deny 0.19 fetches it
+# fresh on every `check` invocation.
+[advisories]
+db-urls = ["https://github.com/rustsec/advisory-db"]
+# Empty ignore list — every dep in the tree is currently unflagged. When you
+# DO add an entry, add a comment with the rationale and a link to the upstream
+# issue. Re-run with network access before adding (see stale-cache warning).
+ignore = []
+
+# ─── Licenses ─────────────────────────────────────────────────────────────────
+# dev-path-agent is MIT itself, so anything not on the allow-list is denied
+# (the 0.19.x default — there's no `default` key, just `allow` + `exceptions`).
+# The allow-list covers the licenses used by the project's direct deps and
+# common permissive transitive deps. Any GPL/AGPL/LGPL-family dep would be a
+# hard incompatibility.
+[licenses]
+version = 2
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+    "OpenSSL",                  # acknowledged: tracing-subscriber and friends
+]
+confidence-threshold = 0.8
+exceptions = []
+
+# Per-crate license clarifications. Empty by default — the well-known SPDX
+# files in transitive deps are detected automatically at the configured
+# confidence-threshold.
+#[[licenses.clarify]]
+#crate = "ring"
+#expression = "MIT AND ISC AND OpenSSL"
+#license-files = [{ path = "LICENSE", hash = 0xbd0eed23 }]
+
+[licenses.private]
+ignore = false
+registries = []
+
+# ─── Bans ─────────────────────────────────────────────────────────────────────
+# No hard bans by default. `multiple-versions` is `warn` because transitive
+# dupes (e.g. `syn` 2.x and 3.x via different deps) are common and often
+# unavoidable — investigate each, but don't fail the build.
+[bans]
+multiple-versions = "warn"
+wildcards         = "deny"
+highlight         = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow-workspace = true
+# No hard denies yet. Soft-notices (e.g. openssl) are tracked in code comments
+# and revisited manually when they appear in the dep graph.
+deny = []
+allow = []
+
+# ─── Sources ──────────────────────────────────────────────────────────────────
+# Only crates.io. No arbitrary git deps, no alternate registries.
+[sources]
+unknown-registry = "deny"
+unknown-git      = "warn"
+allow-registry   = ["https://github.com/rust-lang/crates.io-index"]
+allow-git        = []
+
+[sources.allow-org]
+github    = []
+gitlab    = []
+bitbucket = []
