@@ -16,4 +16,13 @@ Cargo.lock.bak
 # Coraline / VS Code agent metadata. Re-generatable from `.coraline/`.
 .coraline/
 .vscode/
+
+# Wiggum plan + generated artifacts. The plan is the source of truth;
+# AGENTS.md, PROGRESS.md, features.json, and tasks/ are all derived from it.
+wiggum-plan.toml
+AGENTS.md
+PROGRESS.md
+features.json
+IMPLEMENTATION_PLAN.md
+tasks/
 .vscode/
