@@ -1,0 +1,749 @@
+{
+  "project": "dev-path-agent",
+  "tasks": [
+    {
+      "id": "T01",
+      "slug": "workspace-scaffold",
+      "title": "Cargo project, single binary crate, edition 2024, MSRV pin",
+      "passes": true,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": true
+        },
+        {
+          "label": "all tests pass",
+          "passes": true
+        },
+        {
+          "label": "linter clean",
+          "passes": true
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": true
+        },
+        {
+          "label": "cargo build && cargo test && preflight lint && cargo fmt --all --check && cargo audit && cargo deny --all-features check all exit 0 on a clean checkout",
+          "passes": true
+        },
+        {
+          "label": "Module layout matches the hexagonal hint; domain/ has no std::process or std::env imports",
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "slug": "agents-md",
+      "title": "AGENTS.md \u2014 explicit, project-scoped agent instructions",
+      "passes": true,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": true
+        },
+        {
+          "label": "all tests pass",
+          "passes": true
+        },
+        {
+          "label": "linter clean",
+          "passes": true
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": true
+        },
+        {
+          "label": "AGENTS.md contains all seven sections listed in the hints",
+          "passes": true
+        },
+        {
+          "label": "Every command shown is runnable and matches the preflight config",
+          "passes": true
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "slug": "deny-config",
+      "title": "deny.toml \u2014 advisories, licenses, bans, sources",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "cargo deny --all-features check exits 0",
+          "passes": false
+        },
+        {
+          "label": "deny.toml explicitly enables advisory fetch (db.fetch = true)",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "slug": "ci-workflows",
+      "title": "GitHub Actions: full preflight on every push, auto-tag + release",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "YAML parses for all three workflow files",
+          "passes": false
+        },
+        {
+          "label": "release.yml has on: workflow_run explicitly pointing at auto-tag.yml",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "slug": "domain-error",
+      "title": "src/domain/error.rs \u2014 DomainError enum via thiserror",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Every variant has a non-trivial Display message",
+          "passes": false
+        },
+        {
+          "label": "grep confirms no use std::process and no use std::env in src/domain/error.rs",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "slug": "domain-path-builder",
+      "title": "src/domain/path.rs \u2014 pure PATH builder with curated + extra-paths config",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "All seven test scenarios from test_hints exist and pass",
+          "passes": false
+        },
+        {
+          "label": "Candidate lists are const slices, trivially auditable",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T07",
+      "slug": "domain-merge-tier",
+      "title": "src/domain/tier.rs \u2014 Tier enum + merge() function",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Display impls are unit-tested (the lowercase string is the contract)",
+          "passes": false
+        },
+        {
+          "label": "merge() is fully pure \u2014 no fs:: calls in tier.rs",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T08",
+      "slug": "adapter-port-traits",
+      "title": "src/ports/ \u2014 consumer-owned port traits (Launchctl, Plist, Env)",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "grep confirms SystemLaunchctl / SystemEnv / PlistPlistCrate impls are NOT in this task \u2014 only trait declarations",
+          "passes": false
+        },
+        {
+          "label": "All traits compile with `dyn Trait` usage (proves object-safety)",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T09",
+      "slug": "adapter-system-env",
+      "title": "src/adapters/system_env.rs \u2014 SystemEnv real impl",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "grep confirms zero `std::env::var` calls outside `from_env`",
+          "passes": false
+        },
+        {
+          "label": "All defaults are documented in a doc comment on the struct",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T10",
+      "slug": "adapter-system-launchctl",
+      "title": "src/adapters/system_launchctl.rs \u2014 SystemLaunchctl real impl",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "grep confirms no `std::process::Command::new` with launchctl outside this module",
+          "passes": false
+        },
+        {
+          "label": "Stub integration test passes and asserts both argv and error propagation",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T11",
+      "slug": "homebrew-discovery",
+      "title": "src/adapters/homebrew.rs \u2014 keg-only formula discovery via filesystem",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "grep confirms no Command/subprocess usage in src/adapters/homebrew.rs",
+          "passes": false
+        },
+        {
+          "label": "All seven test scenarios from test_hints exist and pass",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T12",
+      "slug": "login-capture",
+      "title": "src/adapters/login_capture.rs \u2014 login-shell PATH capture with hard timeout",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "The hung-shell test completes in under 5 seconds",
+          "passes": false
+        },
+        {
+          "label": "No code path can return `Ok(Some(_))` for an unvalidated output",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T13",
+      "slug": "cli-skeleton",
+      "title": "src/cli.rs + src/main.rs \u2014 clap derive skeleton, env wiring",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "grep confirms no business logic in cli.rs / main.rs \u2014 only wiring",
+          "passes": false
+        },
+        {
+          "label": "All five commands visible in --help",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T14",
+      "slug": "logging",
+      "title": "src/logging.rs \u2014 tracing subscriber + atomic log rotation",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "grep confirms no manual RFC 3339 formatter in src/logging.rs",
+          "passes": false
+        },
+        {
+          "label": "The rotate-at-startup test creates a >100_000-byte file and asserts the `.old` rotation happens",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T15",
+      "slug": "command-run",
+      "title": "src/commands/run.rs \u2014 fail-safe PATH publication with tiered fallback",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Sabotage tests prove setenv is still attempted with a PATH containing /usr/bin when every upstream input is broken",
+          "passes": false
+        },
+        {
+          "label": "No env reads outside the SystemEnv adapter (or the `&dyn Env` boundary)",
+          "passes": false
+        },
+        {
+          "label": "Log assertions via tracing-test prove the tier and entry count are emitted with the right target",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T16",
+      "slug": "command-print",
+      "title": "src/commands/print.rs \u2014 pure, no-side-effects PATH print",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Run a print under sabotage conditions (broken shell + missing home) and confirm the safe fallback is printed to stdout",
+          "passes": false
+        },
+        {
+          "label": "No `LogBuffer::rotate_if_needed` call in this command",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T17",
+      "slug": "installer",
+      "title": "src/commands/install.rs + agent/ template \u2014 idempotent install of plist + binary",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Double-run, rollback, and verification-failure tests exist and pass",
+          "passes": false
+        },
+        {
+          "label": "Rendered plist is validated before it reaches the agent directory",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T18",
+      "slug": "command-uninstall",
+      "title": "src/commands/uninstall.rs \u2014 clean, idempotent removal",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Clean-state and double-run tests pass",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T19",
+      "slug": "command-status",
+      "title": "src/commands/status.rs \u2014 agent loaded state + current launchd PATH",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Status command never errors out, even when the agent is not loaded",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T20",
+      "slug": "e2e-verify",
+      "title": "Live end-to-end verification on the real machine",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "Evidence file shows real launchctl output, not paraphrased claims",
+          "passes": false
+        },
+        {
+          "label": "Full test suite green after the live run",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T21",
+      "slug": "readme-docs",
+      "title": "README + docs/ \u2014 usage, behavior, limitations, ARCHITECTURE, SECURITY",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "A reader could install, customize, verify, and remove the agent using only the README",
+          "passes": false
+        },
+        {
+          "label": "ARCHITECTURE.md's hex layout matches src/ tree",
+          "passes": false
+        },
+        {
+          "label": "SECURITY.md's bounding box is precise and matches the actual code",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T22",
+      "slug": "integration-wiring",
+      "title": "Integration wiring audit",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "No dead code: every public function/type is reachable from main or tests",
+          "passes": false
+        },
+        {
+          "label": "Integration test passes exercising the primary user flow end-to-end",
+          "passes": false
+        },
+        {
+          "label": "Manual trace confirms each feature's wiring from entry to implementation",
+          "passes": false
+        }
+      ]
+    },
+    {
+      "id": "T23",
+      "slug": "stub-cleanup",
+      "title": "Stub and placeholder cleanup",
+      "passes": false,
+      "criteria": [
+        {
+          "label": "build succeeds",
+          "passes": false
+        },
+        {
+          "label": "all tests pass",
+          "passes": false
+        },
+        {
+          "label": "linter clean",
+          "passes": false
+        },
+        {
+          "label": "implementation matches goal",
+          "passes": false
+        },
+        {
+          "label": "grep for stub patterns returns zero matches in src/ (excluding tests)",
+          "passes": false
+        },
+        {
+          "label": "All previously-stubbed functions now have real implementations with tests",
+          "passes": false
+        },
+        {
+          "label": "Test suite passes with full coverage of formerly-stubbed code paths",
+          "passes": false
+        }
+      ]
+    }
+  ]
+}

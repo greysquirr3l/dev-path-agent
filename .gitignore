@@ -1,9 +1,18 @@
+# Build artifacts.
+/target
+**/*.rs.bk
+Cargo.lock.bak
+
+# OS / editor junk.
+.DS_Store
+*.swp
+*.swo
+
+# Local LaunchAgent install targets — never a source of truth. Catches both
+# the real install path (~/Library/LaunchAgents/, ignored on the user's
+# machine) and test-local equivalents under tempdirs.
+**/Library/LaunchAgents/**
+
+# Coraline / VS Code agent metadata. Re-generatable from `.coraline/`.
 .coraline/
 .vscode/
-docs/dev/
-AGENTS.md
-IMPLEMENTATION_PLAN.md
-PROGRESS.md
-wiggum-plan.toml
-tasks/
-features.json
