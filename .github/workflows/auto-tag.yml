@@ -1,0 +1,73 @@
+# auto-tag.yml — derive a `v<version>` tag from CI's commit SHA and push it.
+#
+# This is the explicit fix for the GITHUB_TOKEN tag-push gotcha in nick.md:
+# when a workflow pushes a tag via GITHUB_TOKEN, GitHub blocks
+# `on: push: tags` on other workflows (loop prevention). The fix is the
+# workflow_run pattern: this workflow triggers on workflow_run from CI, and
+# release.yml triggers on workflow_run from auto-tag.yml.
+#
+# The tag is derived from the CI commit SHA, so the same workflow works for
+# every trigger type (`workflow_run`, `push`, `workflow_dispatch`).
+
+name: auto-tag
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+# Least-privilege per nick.md. We only need to write refs/tags and read
+# the cargo metadata; no `packages: write` or `pull-requests: write`.
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-tag:
+    name: resolve-tag
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - name: checkout
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1
+        with:
+          fetch-depth: 0
+
+      - name: resolve version from Cargo.toml
+        id: version
+        run: |
+          # Single source of truth: package.version in Cargo.toml. No regex
+          # against commit messages or branch names.
+          version=$(grep -E '^version\s*=' Cargo.toml | head -1 | sed -E 's/^version\s*=\s*"([^"]+)".*/\1/')
+          if [ -z "$version" ]; then
+            echo "::error::could not extract version from Cargo.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $version"
+
+      - name: fetch the CI commit
+        id: commit
+        run: |
+          sha="${{ github.event.workflow_run.head_sha }}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags origin "$sha"
+          git checkout -f "$sha"
+
+      - name: push tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SHA:     ${{ steps.commit.outputs.sha }}
+        run: |
+          # Idempotent: if the tag already exists, this is a no-op. The
+          # `force` form would overwrite tags, which we never want.
+          if git rev-parse "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "tag v${VERSION} already exists; skipping"
+            exit 0
+          fi
+          git tag "v${VERSION}" "$SHA"
+          git push origin "v${VERSION}"
