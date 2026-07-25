@@ -5,6 +5,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use crate::logging::LogBuffer;
 use crate::ports::{Env, Launchctl};
 
 /// dev-path-agent — exports a complete developer PATH to launchd at login.
@@ -97,11 +98,16 @@ impl Cli {
     /// Returns an error if the underlying subcommand fails. Each subcommand
     /// is responsible for mapping domain errors to user-facing messages via
     /// `anyhow::Context`.
-    pub fn run(&self, env: &dyn Env, launchctl: &dyn Launchctl) -> anyhow::Result<ExitCode> {
+    pub fn run(
+        &self,
+        env: &dyn Env,
+        launchctl: &dyn Launchctl,
+        log: &LogBuffer,
+    ) -> anyhow::Result<ExitCode> {
         // TODO(T17): thread &dyn Plist into install/uninstall once the real
         // Plist adapter exists.
         let exit = match &self.command {
-            Command::Run(c) => crate::commands::run::run(env, launchctl, c.common.dry_run),
+            Command::Run(c) => crate::commands::run::run(env, launchctl, log, c.common.dry_run),
             Command::Print(_c) => crate::commands::print::print(env, launchctl),
             Command::Install(c) => {
                 crate::commands::install::install(env, launchctl, c.common.dry_run)
