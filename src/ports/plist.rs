@@ -4,14 +4,17 @@
 // out to `plutil -lint`. Production code uses the trait via
 // `&dyn Plist`; tests use the `MockPlist` recording adapter.
 
-/// Parsed plist document. The production parser is `plist::Value` from
-/// the `plist` crate (T10/T17 wire that up); for now the mock returns
-/// a marker so the trait stays object-safe.
+/// Parsed plist document.
+///
+/// `SystemPlist::parse` (the production adapter) parses via
+/// `plist::Value::from_reader` to confirm the bytes are valid plist XML,
+/// then discards that intermediate value — callers only ever care whether
+/// parsing succeeded (`?`), never the parsed structure. This marker type
+/// carries the original bytes through instead, which keeps the trait
+/// object-safe and lets tests assert on the input verbatim.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlistDoc {
-    /// Marker — the real representation is filled in by the production
-    /// adapter. The mock returns `PlistDoc { bytes: ... }` so tests can
-    /// assert on the input verbatim.
+    /// The bytes that were parsed.
     pub bytes: Vec<u8>,
 }
 

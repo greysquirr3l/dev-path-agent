@@ -1,5 +1,5 @@
-// src/cli.rs — clap derive skeleton. Five subcommands; full implementation
-// lands in the per-command modules.
+// src/cli.rs — clap derive argument parsing and dispatch. Five subcommands;
+// implementations live in the per-command modules under src/commands/.
 
 use std::process::ExitCode;
 
@@ -110,7 +110,7 @@ pub struct CliStatus {}
 
 impl Cli {
     /// Dispatch to the selected subcommand, threading the adapters
-    /// constructed once in `main.rs` down into the command stub.
+    /// constructed once in `main.rs` down into the command implementation.
     ///
     /// # Errors
     ///
