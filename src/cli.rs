@@ -108,7 +108,7 @@ impl Cli {
         // Plist adapter exists.
         let exit = match &self.command {
             Command::Run(c) => crate::commands::run::run(env, launchctl, log, c.common.dry_run),
-            Command::Print(_c) => crate::commands::print::print(env, launchctl),
+            Command::Print(_c) => crate::commands::print::print(env, log),
             Command::Install(c) => {
                 crate::commands::install::install(env, launchctl, c.common.dry_run)
             }

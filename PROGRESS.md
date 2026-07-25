@@ -58,7 +58,7 @@
 | T13 — src/cli.rs + src/main.rs — clap derive skeleton, env wiring | `[x]` | `main.rs` constructs `SystemEnv`/`SystemLaunchctl` once, threads `&dyn Env`/`&dyn Launchctl` through `Cli::run` into all 5 command stubs; `Plist` deliberately deferred to T17 (marked with `TODO(T17)`); fixed a real clap-derive bug where `default_value_t` on `dry_run: bool` broke both the bare `--dry-run` flag and the `DEV_PATH_DRY_RUN=1` env fallback — switched to `ArgAction::SetTrue` + `BoolishValueParser` |
 | T14 — src/logging.rs — tracing subscriber + atomic log rotation | `[x]` | `LogBuffer::init()` installs a JSON `tracing` subscriber exactly once (`OnceLock` guard); `RotatingWriter` rotates on the held fd's own metadata (not a path stat, since rename doesn't invalidate an open fd); `rotate_if_needed()` handles pre-init rotation; every I/O failure swallowed, never propagated; 6 tests incl. a self-re-exec test to isolate the process-global tracing dispatcher from `login_capture`'s `#[traced_test]` tests |
 | T15 — src/commands/run.rs — fail-safe PATH publication with tiered fallback | `[x]` | `compute_path` (pure orchestration, `anyhow::Result`) + `run` (always `ExitCode::SUCCESS`, catches any `compute_path` error and forces `PathPlan::safe_fallback()`, plus a defense-in-depth `/usr/bin` string check even on success); exactly one `setenv` call, none in dry-run; path logged only as a blake3 hash; `LogBuffer` threaded through `main.rs`/`cli.rs` into the `Run` branch; 7 tests incl. sabotage (env.home/shell return Err) and setenv-failure paths. Caught and reverted an out-of-scope rewrite of T12's `login_capture.rs` by the implementer subagent — see Accumulated Learnings |
-| T16 — src/commands/print.rs — pure, no-side-effects PATH print | `[ ]` | |
+| T16 — src/commands/print.rs — pure, no-side-effects PATH print | `[x]` | Reuses `run::compute_path`/`PathPlan::safe_fallback` via new `pub(crate)` accessors (`entries()`, `tier()`) on `PathPlan`; PATH to stdout, `tier=<t> entries=<n>` to stderr; no `Launchctl` param at all, no `rotate_if_needed` call; always `ExitCode::SUCCESS`; 3 tests incl. byte-equality with what `run` would publish and a sabotage-prints-safe-fallback case |
 | T17 — src/commands/install.rs + agent/ template — idempotent install of plist + binary | `[ ]` | |
 | T18 — src/commands/uninstall.rs — clean, idempotent removal | `[ ]` | |
 | T19 — src/commands/status.rs — agent loaded state + current launchd PATH | `[ ]` | |
@@ -105,6 +105,10 @@
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T16
+
+- `src/commands/print.rs` is real: `pub fn print(env: &dyn Env, _log: &LogBuffer) -> ExitCode` calls `run::compute_path`, falls back to `run::PathPlan::safe_fallback()` on error, writes the joined PATH to stdout and `tier=<t> entries=<n>` to stderr, never touches `Launchctl` or the log, always returns `ExitCode::SUCCESS`. `PathPlan` in `run.rs` gained `pub(crate)` accessors (`entries()`, `tier()`) and `safe_fallback()` widened from private to `pub(crate)` so `print` can reuse the exact same computation without reimplementing it.
 
 ### After T15
 

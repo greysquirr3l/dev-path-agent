@@ -48,11 +48,28 @@ pub(crate) struct PathPlan {
 impl PathPlan {
     /// The hardcoded tier-3 floor. Used whenever `compute_path` fails
     /// outright or the sanity check on its output fails.
-    fn safe_fallback() -> Self {
+    ///
+    /// `pub(crate)` — the `print` subcommand (T16) needs the same
+    /// fallback when its own `compute_path` call errors.
+    pub(crate) fn safe_fallback() -> Self {
         Self {
             entries: SAFE_FALLBACK_PATH.split(':').map(PathBuf::from).collect(),
             tier: Tier::SafeFallback,
         }
+    }
+
+    /// The deduplicated PATH entry list. Read access for `print` (T16),
+    /// which needs the entries without being able to reach the private
+    /// field directly from a sibling module.
+    pub(crate) fn entries(&self) -> &[PathBuf] {
+        &self.entries
+    }
+
+    /// The tier that produced `entries`. `Tier` is `Copy`, so returning
+    /// by value is cheaper than a reference and avoids a lifetime tie
+    /// to `self`.
+    pub(crate) const fn tier(&self) -> Tier {
+        self.tier
     }
 }
 
