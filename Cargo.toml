@@ -33,7 +33,6 @@ wait-timeout = "0.2"
 plist = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-tracing-appender = "0.2"
 blake3 = "1"
 
 [dev-dependencies]

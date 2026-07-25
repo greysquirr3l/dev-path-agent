@@ -17,6 +17,7 @@ use anyhow::Context;
 
 use crate::adapters::{homebrew, login_capture};
 use crate::domain;
+use crate::domain::error::DomainError;
 use crate::domain::tier::{SAFE_FALLBACK_PATH, Tier};
 use crate::logging::LogBuffer;
 use crate::ports::{Env, Launchctl};
@@ -101,10 +102,11 @@ pub fn run(env: &dyn Env, launchctl: &dyn Launchctl, log: &LogBuffer, dry_run: b
     let plan = if path_string.contains("/usr/bin") {
         plan
     } else {
-        tracing::error!(
-            target: "dev_path::logs::run",
-            "sanity check failed: PATH missing /usr/bin, forcing safe fallback"
-        );
+        // Truncate before logging — this is an audit trail, not a place
+        // to leak the full PATH (see the module-level privacy note).
+        let path_summary: String = path_string.chars().take(40).collect();
+        let sanity_err = DomainError::SanityCheckFailed { path_summary };
+        tracing::error!(target: "dev_path::logs::run", error = %sanity_err, "forcing safe fallback");
         PathPlan::safe_fallback()
     };
     let path_string = domain::path::join_path(&plan.entries);
