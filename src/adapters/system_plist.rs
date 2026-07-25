@@ -27,21 +27,25 @@ impl SystemPlist {
 
 impl Plist for SystemPlist {
     fn parse(&self, bytes: &[u8]) -> Result<PlistDoc, PlistError> {
-        plist::Value::from_reader(Cursor::new(bytes)).map_err(|e| PlistError::Parse(e.to_string()))?;
+        plist::Value::from_reader(Cursor::new(bytes))
+            .map_err(|e| PlistError::Parse(e.to_string()))?;
         Ok(PlistDoc {
             bytes: bytes.to_vec(),
         })
     }
 
     fn validate_renders(&self, bytes: &[u8]) -> Result<(), PlistError> {
-        let mut tmp = tempfile::NamedTempFile::new().map_err(|e| PlistError::Parse(e.to_string()))?;
+        let mut tmp =
+            tempfile::NamedTempFile::new().map_err(|e| PlistError::Parse(e.to_string()))?;
         tmp.write_all(bytes)
             .map_err(|e| PlistError::Parse(e.to_string()))?;
         tmp.flush().map_err(|e| PlistError::Parse(e.to_string()))?;
 
         let output = match Command::new("plutil").arg("-lint").arg(tmp.path()).output() {
             Ok(output) => output,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(PlistError::LintMissing),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(PlistError::LintMissing);
+            }
             Err(_) => return Err(PlistError::LintMissing),
         };
 
@@ -73,14 +77,18 @@ mod tests {
     #[test]
     fn parse_accepts_raw_template_with_placeholder_tokens() {
         let sp = SystemPlist::new();
-        let doc = sp.parse(RAW_TEMPLATE.as_bytes()).expect("parse raw template");
+        let doc = sp
+            .parse(RAW_TEMPLATE.as_bytes())
+            .expect("parse raw template");
         assert_eq!(doc.bytes, RAW_TEMPLATE.as_bytes());
     }
 
     #[test]
     fn parse_rejects_malformed_bytes() {
         let sp = SystemPlist::new();
-        let err = sp.parse(b"not a plist at all").expect_err("expected parse error");
+        let err = sp
+            .parse(b"not a plist at all")
+            .expect_err("expected parse error");
         assert!(matches!(err, PlistError::Parse(_)));
     }
 
@@ -90,8 +98,12 @@ mod tests {
         let rendered = RAW_TEMPLATE
             .replace("__BINARY_PATH__", "/tmp/fake/dev-path-agent")
             .replace("__LOG_DIR__", "/tmp/fake/logs");
-        assert!(!rendered.contains("__"), "no placeholder tokens must remain");
-        sp.parse(rendered.as_bytes()).expect("parse rendered template");
+        assert!(
+            !rendered.contains("__"),
+            "no placeholder tokens must remain"
+        );
+        sp.parse(rendered.as_bytes())
+            .expect("parse rendered template");
         sp.validate_renders(rendered.as_bytes())
             .expect("validate_renders on rendered template");
     }

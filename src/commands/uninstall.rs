@@ -107,7 +107,9 @@ fn uninstall_inner(
     // Always issued, even in the nothing-installed case — clearing the
     // launchd PATH override is the point of uninstall regardless of
     // whether any files were found.
-    launchctl.unsetenv("PATH").context("launchctl unsetenv PATH")?;
+    launchctl
+        .unsetenv("PATH")
+        .context("launchctl unsetenv PATH")?;
 
     if plist_removed || prefix_removed {
         println!("dev-path-agent uninstalled.");
@@ -232,11 +234,21 @@ mod tests {
             Some(fx.agent_dir.clone()),
             false,
         );
-        assert_eq!(install_exit, ExitCode::SUCCESS, "precondition: install must succeed");
+        assert_eq!(
+            install_exit,
+            ExitCode::SUCCESS,
+            "precondition: install must succeed"
+        );
 
         let plist_dest = fx.agent_dir.join(format!("{LABEL}.plist"));
-        assert!(plist_dest.exists(), "precondition: plist must exist after install");
-        assert!(fx.prefix.exists(), "precondition: prefix dir must exist after install");
+        assert!(
+            plist_dest.exists(),
+            "precondition: plist must exist after install"
+        );
+        assert!(
+            fx.prefix.exists(),
+            "precondition: prefix dir must exist after install"
+        );
 
         let uninstall_launchctl = MockLaunchctl::new();
         let exit = uninstall(
@@ -254,7 +266,9 @@ mod tests {
 
         let calls = uninstall_launchctl.calls_snapshot();
         assert!(
-            calls.iter().any(|c| matches!(c, LaunchctlCall::Bootout { label, .. } if label == LABEL)),
+            calls
+                .iter()
+                .any(|c| matches!(c, LaunchctlCall::Bootout { label, .. } if label == LABEL)),
             "expected a Bootout call: {calls:?}"
         );
         assert!(
@@ -309,7 +323,11 @@ mod tests {
             Some(fx.agent_dir.clone()),
             false,
         );
-        assert_eq!(install_exit, ExitCode::SUCCESS, "precondition: install must succeed");
+        assert_eq!(
+            install_exit,
+            ExitCode::SUCCESS,
+            "precondition: install must succeed"
+        );
 
         let uninstall_launchctl_1 = MockLaunchctl::new();
         let exit1 = uninstall(
@@ -331,7 +349,11 @@ mod tests {
             Some(fx.agent_dir.clone()),
             false,
         );
-        assert_eq!(exit2, ExitCode::SUCCESS, "second uninstall (already clean) must also succeed");
+        assert_eq!(
+            exit2,
+            ExitCode::SUCCESS,
+            "second uninstall (already clean) must also succeed"
+        );
     }
 
     #[test]
@@ -358,9 +380,15 @@ mod tests {
         );
 
         assert_eq!(exit, ExitCode::SUCCESS);
-        assert!(launchctl.calls_snapshot().is_empty(), "dry-run must not call launchctl");
+        assert!(
+            launchctl.calls_snapshot().is_empty(),
+            "dry-run must not call launchctl"
+        );
         assert!(plist_dest.exists(), "dry-run must not remove the plist");
-        assert!(fx.prefix.exists(), "dry-run must not remove the prefix directory");
+        assert!(
+            fx.prefix.exists(),
+            "dry-run must not remove the prefix directory"
+        );
     }
 
     #[test]

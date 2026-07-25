@@ -133,7 +133,9 @@ pub fn run(env: &dyn Env, launchctl: &dyn Launchctl, log: &LogBuffer, dry_run: b
     }
 
     match launchctl.setenv("PATH", &path_string) {
-        Ok(()) => tracing::info!(target: "dev_path::logs::run", tier = %plan.tier, "path published"),
+        Ok(()) => {
+            tracing::info!(target: "dev_path::logs::run", tier = %plan.tier, "path published");
+        }
         Err(error) => {
             tracing::error!(target: "dev_path::logs::run", error = %error, "setenv failed");
         }
@@ -162,13 +164,16 @@ pub(crate) fn compute_path(env: &dyn Env) -> anyhow::Result<PathPlan> {
     // (see its own module docs: every failure mode collapses to
     // `Ok(None)`), but its signature is `Result<Option<String>,
     // DomainError>` — propagate via `?` rather than assuming success.
-    let captured = login_capture::capture_login_path(&shell, timeout).context("login shell capture")?;
+    let captured =
+        login_capture::capture_login_path(&shell, timeout).context("login shell capture")?;
 
     let system_dirs: Vec<PathBuf> = SYSTEM_DIRS.iter().map(PathBuf::from).collect();
     let curated = domain::path::build_path(&home, &system_dirs).context("building curated path")?;
 
-    let curated = homebrew::detect_prefix()
-        .map_or_else(|| curated.clone(), |prefix| homebrew::with_prefix(curated.clone(), &prefix));
+    let curated = homebrew::detect_prefix().map_or_else(
+        || curated.clone(),
+        |prefix| homebrew::with_prefix(curated.clone(), &prefix),
+    );
 
     let captured_paths: Option<Vec<PathBuf>> = captured
         .as_deref()
@@ -261,7 +266,11 @@ mod tests {
 
         assert_eq!(exit, ExitCode::SUCCESS);
         let calls = launchctl.calls_snapshot();
-        assert_eq!(calls.len(), 1, "expected exactly one setenv call: {calls:?}");
+        assert_eq!(
+            calls.len(),
+            1,
+            "expected exactly one setenv call: {calls:?}"
+        );
         let value = published_path(&calls);
         assert!(
             value.is_some_and(|v| v.contains(".cargo/bin") && v.contains("/usr/bin")),
@@ -285,7 +294,11 @@ mod tests {
 
         assert_eq!(exit, ExitCode::SUCCESS);
         let calls = launchctl.calls_snapshot();
-        assert_eq!(calls.len(), 1, "expected exactly one setenv call: {calls:?}");
+        assert_eq!(
+            calls.len(),
+            1,
+            "expected exactly one setenv call: {calls:?}"
+        );
         let value = published_path(&calls);
         assert!(
             value.is_some_and(|v| v.contains(".cargo/bin") && v.contains("/usr/bin")),
@@ -310,8 +323,16 @@ mod tests {
 
         assert_eq!(exit, ExitCode::SUCCESS);
         let calls = launchctl.calls_snapshot();
-        assert_eq!(calls.len(), 1, "expected exactly one setenv call: {calls:?}");
-        assert_eq!(published_path(&calls), Some(SAFE_FALLBACK_PATH), "calls: {calls:?}");
+        assert_eq!(
+            calls.len(),
+            1,
+            "expected exactly one setenv call: {calls:?}"
+        );
+        assert_eq!(
+            published_path(&calls),
+            Some(SAFE_FALLBACK_PATH),
+            "calls: {calls:?}"
+        );
         assert!(logs_contain("safe-fallback"));
     }
 

@@ -103,7 +103,9 @@ mod tests {
         let run_exit = run::run(&fx.env, &launchctl, &log, false);
         assert_eq!(run_exit, ExitCode::SUCCESS);
         let calls = launchctl.calls_snapshot();
-        let published = published_path(&calls).expect("run published a PATH").to_owned();
+        let published = published_path(&calls)
+            .expect("run published a PATH")
+            .to_owned();
 
         // `print` must derive the same bytes from the same `compute_path`
         // call, not a fresh reimplementation that could drift.
@@ -147,6 +149,9 @@ mod tests {
 
         let plan = run::compute_path(&env).unwrap_or_else(|_| run::PathPlan::safe_fallback());
         let printed = domain::path::join_path(plan.entries());
-        assert_eq!(printed, SAFE_FALLBACK_PATH, "sabotage must print the safe fallback verbatim");
+        assert_eq!(
+            printed, SAFE_FALLBACK_PATH,
+            "sabotage must print the safe fallback verbatim"
+        );
     }
 }

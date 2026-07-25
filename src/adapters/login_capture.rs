@@ -30,7 +30,8 @@ const MAX_CAPTURE_LEN: usize = 8000;
 /// that legitimately appear in Unix paths. Anything else (shell
 /// prompts, ANSI escapes, control characters) fails validation.
 const fn is_allowed_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, ' ' | '~' | '/' | ':' | '.' | '_' | '+' | '@' | '%' | '-')
+    c.is_ascii_alphanumeric()
+        || matches!(c, ' ' | '~' | '/' | ':' | '.' | '_' | '+' | '@' | '%' | '-')
 }
 
 /// Capture the PATH produced by a real login shell invocation, subject
@@ -81,7 +82,10 @@ pub fn capture_login_path(shell: &Path, timeout: Duration) -> Result<Option<Stri
                 tracing::warn!(reason = %format!("failed to reap killed login shell: {e}"), "login shell capture failed");
                 return Ok(None);
             }
-            tracing::warn!(reason = "login shell timed out", "login shell capture failed");
+            tracing::warn!(
+                reason = "login shell timed out",
+                "login shell capture failed"
+            );
             return Ok(None);
         }
         Err(e) => {
@@ -101,7 +105,10 @@ pub fn capture_login_path(shell: &Path, timeout: Duration) -> Result<Option<Stri
     // Only read stdout after a successful, in-time exit — the child is
     // no longer writing, so there is no pipe-buffer deadlock risk.
     let Some(mut stdout) = child.stdout.take() else {
-        tracing::warn!(reason = "login shell had no captured stdout", "login shell capture failed");
+        tracing::warn!(
+            reason = "login shell had no captured stdout",
+            "login shell capture failed"
+        );
         return Ok(None);
     };
     let mut raw = Vec::new();
@@ -145,7 +152,10 @@ fn validate_capture(raw: &[u8]) -> Result<String, &'static str> {
 }
 
 #[cfg(test)]
-#[expect(clippy::unwrap_used, reason = "test-only: setup failures here mean the test itself is broken, not a runtime bug")]
+#[expect(
+    clippy::unwrap_used,
+    reason = "test-only: setup failures here mean the test itself is broken, not a runtime bug"
+)]
 mod tests {
     use super::*;
     use std::fs;
@@ -169,7 +179,8 @@ mod tests {
 
     #[test]
     fn valid_path_is_captured() {
-        let (_dir, script) = write_script("#!/bin/sh\nprintf %s \"/usr/bin:/bin:/usr/local/bin\"\n");
+        let (_dir, script) =
+            write_script("#!/bin/sh\nprintf %s \"/usr/bin:/bin:/usr/local/bin\"\n");
         let result = capture_login_path(&script, Duration::from_secs(5)).unwrap();
         assert_eq!(result, Some("/usr/bin:/bin:/usr/local/bin".to_owned()));
     }
@@ -193,7 +204,8 @@ mod tests {
 
     #[test]
     fn output_missing_usr_bin_is_rejected() {
-        let (_dir, script) = write_script("#!/bin/sh\nprintf %s \"/opt/homebrew/bin:/opt/homebrew/sbin\"\n");
+        let (_dir, script) =
+            write_script("#!/bin/sh\nprintf %s \"/opt/homebrew/bin:/opt/homebrew/sbin\"\n");
         let result = capture_login_path(&script, Duration::from_secs(5)).unwrap();
         assert_eq!(result, None);
     }
@@ -216,7 +228,8 @@ mod tests {
 
     #[test]
     fn nonexistent_shell_returns_none_without_panic() {
-        let result = capture_login_path(Path::new("/does/not/exist/shell"), Duration::from_secs(5)).unwrap();
+        let result =
+            capture_login_path(Path::new("/does/not/exist/shell"), Duration::from_secs(5)).unwrap();
         assert_eq!(result, None);
     }
 

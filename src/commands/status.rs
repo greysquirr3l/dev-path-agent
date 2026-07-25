@@ -120,7 +120,9 @@ mod tests {
         let exit = status(&env, &launchctl, &log);
 
         assert_eq!(exit, ExitCode::SUCCESS);
-        let err = launchctl.print_agent(501, install::LABEL).expect_err("scripted failure");
+        let err = launchctl
+            .print_agent(501, install::LABEL)
+            .expect_err("scripted failure");
         assert!(matches!(err, LaunchctlError::NonZeroExit { .. }));
     }
 
@@ -130,11 +132,17 @@ mod tests {
         // Nothing scripted on env → uid() fails with EnvError::Missing.
         let env = MockEnv::new();
         let launchctl = MockLaunchctl::new();
-        *launchctl.fail_getenv.lock().expect("lock") = Some(LaunchctlError::Spawn("no launchctl binary".into()));
-        *launchctl.fail_print_agent.lock().expect("lock") = Some(LaunchctlError::Spawn("no launchctl binary".into()));
+        *launchctl.fail_getenv.lock().expect("lock") =
+            Some(LaunchctlError::Spawn("no launchctl binary".into()));
+        *launchctl.fail_print_agent.lock().expect("lock") =
+            Some(LaunchctlError::Spawn("no launchctl binary".into()));
 
         let exit = status(&env, &launchctl, &log);
 
-        assert_eq!(exit, ExitCode::SUCCESS, "status must never fail, even when every call errors");
+        assert_eq!(
+            exit,
+            ExitCode::SUCCESS,
+            "status must never fail, even when every call errors"
+        );
     }
 }

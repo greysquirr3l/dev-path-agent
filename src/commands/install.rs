@@ -150,8 +150,10 @@ fn install_inner(
     }
 
     if dry_run {
-        let current_exe = std::env::current_exe()
-            .map_or_else(|_| "<unresolved current_exe>".to_owned(), |p| p.display().to_string());
+        let current_exe = std::env::current_exe().map_or_else(
+            |_| "<unresolved current_exe>".to_owned(),
+            |p| p.display().to_string(),
+        );
         println!("dev-path-agent install --dry-run — no changes will be made:");
         println!("  binary source: {current_exe}");
         println!("  binary dest:   {}", binary_dest.display());
@@ -415,7 +417,10 @@ mod tests {
 
         let plist_dest = fx.agent_dir.join(format!("{LABEL}.plist"));
         let rendered = fs::read_to_string(&plist_dest).expect("read rendered plist");
-        assert!(!rendered.contains("__"), "no placeholder tokens must remain: {rendered}");
+        assert!(
+            !rendered.contains("__"),
+            "no placeholder tokens must remain: {rendered}"
+        );
         assert!(rendered.contains(&binary_dest.to_string_lossy().into_owned()));
 
         let calls = launchctl.calls_snapshot();
@@ -429,7 +434,11 @@ mod tests {
                 _ => "other",
             })
             .collect();
-        assert_eq!(kinds, vec!["bootout", "bootstrap", "kickstart", "getenv"], "got: {calls:?}");
+        assert_eq!(
+            kinds,
+            vec!["bootout", "bootstrap", "kickstart", "getenv"],
+            "got: {calls:?}"
+        );
     }
 
     #[test]
@@ -468,13 +477,19 @@ mod tests {
         assert_eq!(exit2, ExitCode::SUCCESS);
 
         let second_bytes = fs::read(&plist_dest).expect("read plist after second install");
-        assert_eq!(first_bytes, second_bytes, "rendered plist must be byte-identical across runs");
+        assert_eq!(
+            first_bytes, second_bytes,
+            "rendered plist must be byte-identical across runs"
+        );
 
         // Second run's bootout finds a real, previously-loaded agent
         // (from the mock's point of view it's just scripted success),
         // so it's still the first call.
         let calls = launchctl2.calls_snapshot();
-        assert!(matches!(calls.first(), Some(LaunchctlCall::Bootout { .. })), "got: {calls:?}");
+        assert!(
+            matches!(calls.first(), Some(LaunchctlCall::Bootout { .. })),
+            "got: {calls:?}"
+        );
     }
 
     #[test]
@@ -509,7 +524,10 @@ mod tests {
         assert_eq!(exit, ExitCode::FAILURE);
 
         let restored = fs::read(&plist_dest).expect("plist still present after rollback");
-        assert_eq!(restored, original_bytes, "original plist bytes must be restored exactly");
+        assert_eq!(
+            restored, original_bytes,
+            "original plist bytes must be restored exactly"
+        );
 
         let entries: Vec<String> = fs::read_dir(&fx.agent_dir)
             .expect("read agent_dir")
@@ -548,13 +566,19 @@ mod tests {
         // Fresh install, no prior plist → rollback removes plist_dest
         // entirely and boots out the half-loaded agent.
         let plist_dest = fx.agent_dir.join(format!("{LABEL}.plist"));
-        assert!(!plist_dest.exists(), "plist must be removed after a fresh-install rollback");
+        assert!(
+            !plist_dest.exists(),
+            "plist must be removed after a fresh-install rollback"
+        );
         let calls = launchctl.calls_snapshot();
         let bootout_count = calls
             .iter()
             .filter(|c| matches!(c, LaunchctlCall::Bootout { .. }))
             .count();
-        assert_eq!(bootout_count, 2, "expected one bootout pre-load + one rollback bootout: {calls:?}");
+        assert_eq!(
+            bootout_count, 2,
+            "expected one bootout pre-load + one rollback bootout: {calls:?}"
+        );
     }
 
     #[test]
@@ -576,9 +600,18 @@ mod tests {
         );
 
         assert_eq!(exit, ExitCode::SUCCESS);
-        assert!(launchctl.calls_snapshot().is_empty(), "dry-run must not call launchctl");
-        assert!(!fx.prefix.exists(), "dry-run must not create the prefix directory");
-        assert!(!fx.agent_dir.exists(), "dry-run must not create the agent_dir directory");
+        assert!(
+            launchctl.calls_snapshot().is_empty(),
+            "dry-run must not call launchctl"
+        );
+        assert!(
+            !fx.prefix.exists(),
+            "dry-run must not create the prefix directory"
+        );
+        assert!(
+            !fx.agent_dir.exists(),
+            "dry-run must not create the agent_dir directory"
+        );
     }
 
     #[test]
@@ -629,7 +662,11 @@ mod tests {
             false,
         );
 
-        assert_eq!(exit, ExitCode::SUCCESS, "real-adapter end-to-end install must succeed");
+        assert_eq!(
+            exit,
+            ExitCode::SUCCESS,
+            "real-adapter end-to-end install must succeed"
+        );
 
         let binary_dest = fx.prefix.join(BINARY_NAME);
         assert!(binary_dest.exists(), "binary must be installed");
@@ -707,7 +744,10 @@ mod tests {
             "install must retry past a transiently-empty getenv rather than failing on the first check"
         );
         assert!(
-            launchctl.getenv_calls.load(std::sync::atomic::Ordering::SeqCst) >= 3,
+            launchctl
+                .getenv_calls
+                .load(std::sync::atomic::Ordering::SeqCst)
+                >= 3,
             "expected at least 3 getenv attempts (2 empty + 1 verified)"
         );
     }
