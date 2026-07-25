@@ -8,9 +8,28 @@ use clap::{Parser, Subcommand};
 use crate::logging::LogBuffer;
 use crate::ports::{Env, Launchctl, Plist};
 
+/// `<crate-version> (<git-sha>)` — the `--version` string this binary reports.
+///
+/// `DEV_PATH_AGENT_GIT_SHA` is set at compile time by `build.rs` (short SHA
+/// of the commit `HEAD` pointed at, or `"unknown"` when git metadata wasn't
+/// available at build time). The sha carries a `-dirty` suffix (e.g.
+/// `f3630c5f2aeb-dirty`) when the working tree had uncommitted changes at
+/// build time, so a binary built from a locally-edited checkout (e.g.
+/// `cargo install --path` during development) doesn't misreport a sha that
+/// looks authoritative but doesn't actually describe what was compiled.
+/// Useful for a `LaunchAgent` binary in particular: `status`/logs can be
+/// cross-referenced against the exact commit an installed agent is running,
+/// not just a crate version that may not have changed between commits.
+pub const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (",
+    env!("DEV_PATH_AGENT_GIT_SHA"),
+    ")"
+);
+
 /// dev-path-agent — exports a complete developer PATH to launchd at login.
 #[derive(Parser, Debug)]
-#[command(name = "dev-path-agent", version, about)]
+#[command(name = "dev-path-agent", version = VERSION, about)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,

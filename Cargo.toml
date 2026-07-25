@@ -9,6 +9,7 @@ repository  = "https://github.com/greysquirr3l/dev-path-agent"
 authors     = ["Nick Campbell <s0ma@protomail.com>"]
 categories  = ["command-line-utilities", "development-tools::build-utils"]
 keywords    = ["macos", "launchd", "path", "developer", "environment"]
+publish     = false
 
 [[bin]]
 name = "dev-path-agent"
