@@ -61,7 +61,7 @@
 | T16 — src/commands/print.rs — pure, no-side-effects PATH print | `[x]` | Reuses `run::compute_path`/`PathPlan::safe_fallback` via new `pub(crate)` accessors (`entries()`, `tier()`) on `PathPlan`; PATH to stdout, `tier=<t> entries=<n>` to stderr; no `Launchctl` param at all, no `rotate_if_needed` call; always `ExitCode::SUCCESS`; 3 tests incl. byte-equality with what `run` would publish and a sabotage-prints-safe-fallback case |
 | T17 — src/commands/install.rs + agent/ template — idempotent install of plist + binary | `[x]` | Copy binary + render/validate plist (parse + plutil-lint) + `bootout→bootstrap→kickstart→getenv` verify, atomic NamedTempFile+persist throughout, rollback restores `.bak` plist (or removes on fresh install) + best-effort bootout on any failure after the plist lands; `install` returns `ExitCode::FAILURE` on real failure (unlike `run`'s always-succeed). New `SystemPlist` adapter, new `Env::skip_plutil()`, new `agent/com.nickcampbell.dev-path.plist` template. 9 tests incl. rollback, idempotency, verification-failure, and one real-adapter end-to-end test against a stub launchctl script. Caught and fixed a real safety hazard in `tests/cli.rs` — see Accumulated Learnings |
 | T18 — src/commands/uninstall.rs — clean, idempotent removal | `[x]` | Reuses `install::{LABEL, BINARY_NAME, default_prefix, default_agent_dir}` (widened `BINARY_NAME` to `pub(crate)`) so it never disagrees with `install` about what to remove; `bootout` (NonZeroExit swallowed) → remove plist/`.bak`/prefix (NotFound-tolerant, any other I/O error propagates) → `unsetenv PATH` always issued and any failure propagates (no documented "expected failure" case for it); log files untouched, mentioned in summary; `ExitCode::FAILURE` on real failure. 5 tests incl. install-then-uninstall, clean-state, double-run, dry-run, and unsetenv-failure-not-swallowed |
-| T19 — src/commands/status.rs — agent loaded state + current launchd PATH | `[ ]` | |
+| T19 — src/commands/status.rs — agent loaded state + current launchd PATH | `[x]` | Read-only: `getenv("PATH")` for loaded/not-loaded/unknown, `print_agent(uid, LABEL)` trimmed to 10 lines, any `NonZeroExit` from `print_agent` treated uniformly as not-loaded (no magic-number gating); always `ExitCode::SUCCESS`; zero side effects (no `rotate_if_needed`, no mutating launchctl calls). Live smoke test against this real machine surfaced a genuine pre-existing bug in T10's `SystemLaunchctl::getenv` — see Accumulated Learnings; fixed as part of this task's verification |
 
 ---
 
@@ -107,6 +107,11 @@
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T19
+
+- `src/commands/status.rs` is real: `pub fn status(env, launchctl, _log) -> ExitCode`, always `ExitCode::SUCCESS`. Reuses `install::LABEL`. `cli.rs`'s `Status` branch now threads `log` (unused by the command itself, kept for signature symmetry with `print`).
+- **Bug fix, discovered via live smoke test, not part of T19's own scope**: `src/adapters/system_launchctl.rs`'s `getenv` (T10) assumed `launchctl getenv <key>` prints `<key>=<value>` and treated any output without a literal `=` as `LaunchctlError::NonZeroExit`. The real binary prints the raw value alone (confirmed by running `launchctl getenv PATH` directly on this machine) — every real PATH value therefore failed to parse and was reported as `agent-status-unknown`. Since this went through `MockLaunchctl` in every unit test, it was invisible until a live run against the real adapter. This also silently broke T17 `install`'s own post-install `getenv("PATH")` verification step for any real install (it would always see this as a failure and roll back) — now fixed. Reinforces: mocked unit tests don't validate an adapter's parsing of real subprocess output; only a live run or a stub-script integration test with *realistic* output does.
 
 ### After T18
 

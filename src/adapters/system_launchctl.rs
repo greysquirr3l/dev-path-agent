@@ -85,27 +85,12 @@ impl Launchctl for SystemLaunchctl {
     }
 
     fn getenv(&self, key: &str) -> Result<Option<String>, LaunchctlError> {
-        // `launchctl getenv <key>` writes `<key>=<value>` to stdout if
-        // set, empty if unset. Parse the output: split on the first
-        // `=`, take the suffix. Empty suffix → Ok(None). Line without
-        // `=` → NonZeroExit (we treat unexpected output as a hard
-        // error — surfacing it via the trait is the caller's job).
+        // `launchctl getenv <key>` writes the raw value to stdout — no
+        // `<key>=` prefix — followed by a trailing newline if set, and
+        // empty stdout (exit 0) if unset. Confirmed against the real
+        // binary: `launchctl getenv PATH` prints the PATH value alone.
         let stdout = self.run("getenv", &[key])?;
-        if stdout.is_empty() {
-            return Ok(None);
-        }
-        let Some((k, v)) = stdout.split_once('=') else {
-            return Err(LaunchctlError::NonZeroExit {
-                subcommand: "getenv".to_owned(),
-                code: Some(1),
-                stderr: format!("unexpected output: {stdout:?}"),
-            });
-        };
-        // Trim a trailing newline if any; the field name should match
-        // the requested key (sanity check).
-        let _ = k; // key sanity-check omitted: launchctl always echoes
-        // the requested key.
-        let value = v.trim_end_matches('\n').trim_end_matches('\r');
+        let value = stdout.trim_end_matches('\n').trim_end_matches('\r');
         if value.is_empty() {
             Ok(None)
         } else {
@@ -236,14 +221,17 @@ mod tests {
     }
 
     #[test]
-    fn stub_integration_getenv_with_equals() {
-        // Build a stub that prints `KEY=value` for getenv and exits 0.
+    fn stub_integration_getenv_returns_raw_value() {
+        // Real `launchctl getenv <key>` prints the raw value alone, no
+        // `<key>=` prefix — confirmed against the actual binary on this
+        // machine. A stub that echoed `PATH=...` here would silently
+        // enshrine the wrong assumption this test used to make.
         let dir = tempfile::tempdir().expect("tempdir");
         let script = dir.path().join("launchctl");
         fs::write(
             &script,
             "#!/bin/sh\n\
-             [ \"$1\" = \"getenv\" ] && { echo \"PATH=/usr/bin\"; exit 0; }\n\
+             [ \"$1\" = \"getenv\" ] && { echo \"/usr/bin:/bin\"; exit 0; }\n\
              exit 0\n",
         )
         .expect("write");
@@ -254,7 +242,7 @@ mod tests {
 
         let lc = SystemLaunchctl::new(script);
         let v = lc.getenv("PATH").expect("getenv");
-        assert_eq!(v, Some("/usr/bin".to_owned()));
+        assert_eq!(v, Some("/usr/bin:/bin".to_owned()));
     }
 
     #[test]

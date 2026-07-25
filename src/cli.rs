@@ -125,7 +125,7 @@ impl Cli {
                 c.agent_dir.clone(),
                 c.common.dry_run,
             ),
-            Command::Status(_) => crate::commands::status::status(env, launchctl),
+            Command::Status(_) => crate::commands::status::status(env, launchctl, log),
         };
         Ok(exit)
     }
