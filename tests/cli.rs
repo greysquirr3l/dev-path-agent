@@ -45,9 +45,42 @@ fn dry_run_via_env_var_accepted() {
     // command parses and exits 0 with dry-run on a no-op stub.
     dev_path_agent()
         .env("DEV_PATH_DRY_RUN", "1")
-        .arg("status")
+        .arg("run")
         .assert()
         .success();
+}
+
+#[test]
+fn dry_run_via_cli_flag_accepted() {
+    // Same as above, but sourced from the CLI flag instead of the env
+    // var — clap's `env = "DEV_PATH_DRY_RUN"` fallback must not be the
+    // only path that parses successfully.
+    dev_path_agent()
+        .arg("run")
+        .arg("--dry-run")
+        .assert()
+        .success();
+}
+
+#[test]
+fn install_help_lists_prefix_agent_dir_and_dry_run_flags() {
+    let out = dev_path_agent()
+        .arg("install")
+        .arg("--help")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+
+    let help = String::from_utf8(out).expect("help is utf-8");
+
+    for flag in ["--prefix", "--agent-dir", "--dry-run"] {
+        assert!(
+            help.contains(flag),
+            "`install --help` output must list `{flag}`; got:\n{help}"
+        );
+    }
 }
 
 #[test]

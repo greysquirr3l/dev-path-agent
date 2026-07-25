@@ -55,7 +55,7 @@
 
 | Task | Status | Notes |
 |---|---|---|
-| T13 — src/cli.rs + src/main.rs — clap derive skeleton, env wiring | `[ ]` | |
+| T13 — src/cli.rs + src/main.rs — clap derive skeleton, env wiring | `[x]` | `main.rs` constructs `SystemEnv`/`SystemLaunchctl` once, threads `&dyn Env`/`&dyn Launchctl` through `Cli::run` into all 5 command stubs; `Plist` deliberately deferred to T17 (marked with `TODO(T17)`); fixed a real clap-derive bug where `default_value_t` on `dry_run: bool` broke both the bare `--dry-run` flag and the `DEV_PATH_DRY_RUN=1` env fallback — switched to `ArgAction::SetTrue` + `BoolishValueParser` |
 | T14 — src/logging.rs — tracing subscriber + atomic log rotation | `[ ]` | |
 | T15 — src/commands/run.rs — fail-safe PATH publication with tiered fallback | `[ ]` | |
 | T16 — src/commands/print.rs — pure, no-side-effects PATH print | `[ ]` | |
@@ -93,12 +93,18 @@
 - T01: `missing_errors_doc` requires `# Errors` doc sections on functions that return `Result`. Stub functions in commands/ and the port traits all need them.
 - T01: The plan's preflight command in `wiggum-plan.toml` includes `-A clippy::multiple_crate_versions` because transitive deps (e.g. `syn` 2.x and 3.x) coexist. Without the command-line allow, the lint fires from `-D warnings` and breaks preflight.
 - T12: `wait_timeout::ChildExt::wait_timeout` plus `child.kill()`/`child.wait()` on the `None` (still-running) branch reaps the process cleanly — no orphaned children in tests. Read stdout only *after* confirming in-time success, avoiding a pipe-buffer deadlock. `#[traced_test]` + `logs_contain(...)` (from `tracing-test`) is the working pattern for asserting `tracing::warn!` fields fire.
+- Orchestrator note: T01-T11 had accumulated `#[allow(clippy::expect_used, clippy::unwrap_used, reason = "...")]` on every test module — forbidden by project convention (only `#[expect(...)]` is allowed). Fixed codebase-wide; discovered that `#[expect]` requires the lint to actually fire in scope, so modules using only `.expect()` and never raw `.unwrap()` must list only `clippy::expect_used`, and two domain test modules (`error.rs`, `tier.rs`) needed no suppression at all. Watch for this pattern recurring in future task subagents that copy-paste the old template.
+- T13: `#[arg(long, env = "...", default_value_t = false)]` on a `bool` field switches clap-derive from `ArgAction::SetTrue` (bare-flag inference) to `ArgAction::Set`, which then rejects both a bare `--dry-run` and boolish env values like `DEV_PATH_DRY_RUN=1`. Use `action = clap::ArgAction::SetTrue` + `value_parser = clap::builder::BoolishValueParser::new()` instead for any bool flag with an env fallback.
 
 ## Codebase State
 
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T13
+
+- `main.rs` constructs `SystemEnv::from_env()` and `SystemLaunchctl::new(env.launchctl_binary()?)` once, both under `anyhow::Context`, then calls `cli.run(&env, &launchctl)`. `Cli::run(&self, env: &dyn Env, launchctl: &dyn Launchctl) -> anyhow::Result<ExitCode>` dispatches to the five command stubs, all of which now take `(&dyn Env, &dyn Launchctl, [dry_run: bool])` and still just return `ExitCode::SUCCESS`. `Plist` has no real adapter yet — that's T17's job; two `TODO(T17)` markers note the exact call sites where it plugs in. `dry_run` uses `action = clap::ArgAction::SetTrue` + `value_parser = clap::builder::BoolishValueParser::new()`, not `default_value_t` (which silently breaks both the bare flag and the boolish env fallback).
 
 ### After T12
 

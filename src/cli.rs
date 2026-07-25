@@ -5,6 +5,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use crate::ports::{Env, Launchctl};
+
 /// dev-path-agent — exports a complete developer PATH to launchd at login.
 #[derive(Parser, Debug)]
 #[command(name = "dev-path-agent", version, about)]
@@ -30,7 +32,20 @@ pub enum Command {
 #[derive(Parser, Debug)]
 pub struct CommonOpts {
     /// Skip mutations; print what would happen.
-    #[arg(long, env = "DEV_PATH_DRY_RUN", default_value_t = false)]
+    //
+    // Plain `bool` + `action = SetTrue` so `--dry-run` works as a bare
+    // flag and `DEV_PATH_DRY_RUN` accepts clap's boolish env values
+    // (true/false/1/0/yes/no, case-insensitive). Adding
+    // `default_value_t = false` here would switch clap-derive to
+    // `ArgAction::Set`, which demands a literal `--dry-run true` and
+    // rejects `DEV_PATH_DRY_RUN=1` outright — a documented clap-derive
+    // gotcha, not a style choice.
+    #[arg(
+        long,
+        env = "DEV_PATH_DRY_RUN",
+        action = clap::ArgAction::SetTrue,
+        value_parser = clap::builder::BoolishValueParser::new()
+    )]
     pub dry_run: bool,
 }
 
@@ -74,20 +89,28 @@ pub struct CliUninstall {
 pub struct CliStatus {}
 
 impl Cli {
-    /// Dispatch to the selected subcommand.
+    /// Dispatch to the selected subcommand, threading the adapters
+    /// constructed once in `main.rs` down into the command stub.
     ///
     /// # Errors
     ///
     /// Returns an error if the underlying subcommand fails. Each subcommand
     /// is responsible for mapping domain errors to user-facing messages via
     /// `anyhow::Context`.
-    pub const fn run(&self) -> anyhow::Result<ExitCode> {
-        match &self.command {
-            Command::Run(c) => crate::commands::run::run(c.common.dry_run),
-            Command::Print(_c) => crate::commands::print::print(),
-            Command::Install(c) => crate::commands::install::install(c.common.dry_run),
-            Command::Uninstall(c) => crate::commands::uninstall::uninstall(c.common.dry_run),
-            Command::Status(_) => crate::commands::status::status(),
-        }
+    pub fn run(&self, env: &dyn Env, launchctl: &dyn Launchctl) -> anyhow::Result<ExitCode> {
+        // TODO(T17): thread &dyn Plist into install/uninstall once the real
+        // Plist adapter exists.
+        let exit = match &self.command {
+            Command::Run(c) => crate::commands::run::run(env, launchctl, c.common.dry_run),
+            Command::Print(_c) => crate::commands::print::print(env, launchctl),
+            Command::Install(c) => {
+                crate::commands::install::install(env, launchctl, c.common.dry_run)
+            }
+            Command::Uninstall(c) => {
+                crate::commands::uninstall::uninstall(env, launchctl, c.common.dry_run)
+            }
+            Command::Status(_) => crate::commands::status::status(env, launchctl),
+        };
+        Ok(exit)
     }
 }
