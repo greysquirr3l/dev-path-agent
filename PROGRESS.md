@@ -72,7 +72,7 @@
 | Task | Status | Notes |
 |---|---|---|
 | T20 — Live end-to-end verification on the real machine | `[x]` | Real install on this machine, `⛔ GATE` confirmed by human first. Found and fixed 3 real bugs invisible to mocked unit tests: (1) `SystemLaunchctl::getenv` assumed `KEY=VALUE` output, real launchctl prints the raw value alone; (2) curated-only PATH never contained `/opt/homebrew/bin` itself, only keg-only opt paths — added `homebrew::with_prefix`; (3) `install`'s post-kickstart verification checked `getenv` exactly once with zero wait — genuine race, confirmed via production log (12ms between bootout and rollback) — fixed with a bounded, cfg(test)-shrinkable retry loop. Evidence in `docs/e2e-verification.md`. Agent left installed and loaded, last exit code 0 |
-| T21 — README + docs/ — usage, behavior, limitations, ARCHITECTURE, SECURITY | `[ ]` | |
+| T21 — README + docs/ — usage, behavior, limitations, ARCHITECTURE, SECURITY | `[x]` | README.md rewritten (why/install/uninstall/how-PATH-is-computed/customization/`DEV_PATH_*` table/limitations/troubleshooting/alternatives); new docs/ARCHITECTURE.md (src/ tree, consumer-owned ports, three-tier cascade diagram, install/uninstall sequencing) and docs/SECURITY.md (bounding box, threat model, supply chain, PATH-never-logged privacy note). Every command/env-var/path cross-checked against source, no invented facts |
 | T22 — Integration wiring audit | `[ ]` | |
 | T23 — Stub and placeholder cleanup | `[ ]` | |
 
@@ -110,6 +110,10 @@
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T21
+
+- `README.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md` are complete and accurate against the current source (cross-checked file-by-file, env-var-by-env-var during review — nothing invented). A reader can install/customize/verify/remove the agent using only the README.
 
 ### After T20
 
