@@ -2,12 +2,11 @@
 //
 // The plan's hard-deny stance (unwrap_used, expect_used) applies to production
 // code; tests may panic on setup failures that indicate a broken build
-// environment. The module-level allow documents the rationale per the project
-// rules.
+// environment. The module-level expect documents the rationale per the
+// project rules.
 
-#![allow(
+#![expect(
     clippy::expect_used,
-    clippy::unwrap_used,
     reason = "test-only: setup failures here mean the binary is not built, not a runtime bug"
 )]
 
