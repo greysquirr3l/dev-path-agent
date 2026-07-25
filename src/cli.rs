@@ -105,7 +105,6 @@ impl Cli {
         plist: &dyn Plist,
         log: &LogBuffer,
     ) -> anyhow::Result<ExitCode> {
-        // TODO(T18): thread &dyn Plist into uninstall once it needs it.
         let exit = match &self.command {
             Command::Run(c) => crate::commands::run::run(env, launchctl, log, c.common.dry_run),
             Command::Print(_c) => crate::commands::print::print(env, log),
@@ -118,9 +117,14 @@ impl Cli {
                 c.agent_dir.clone(),
                 c.common.dry_run,
             ),
-            Command::Uninstall(c) => {
-                crate::commands::uninstall::uninstall(env, launchctl, c.common.dry_run)
-            }
+            Command::Uninstall(c) => crate::commands::uninstall::uninstall(
+                env,
+                launchctl,
+                log,
+                c.prefix.clone(),
+                c.agent_dir.clone(),
+                c.common.dry_run,
+            ),
             Command::Status(_) => crate::commands::status::status(env, launchctl),
         };
         Ok(exit)

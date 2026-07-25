@@ -60,7 +60,7 @@
 | T15 — src/commands/run.rs — fail-safe PATH publication with tiered fallback | `[x]` | `compute_path` (pure orchestration, `anyhow::Result`) + `run` (always `ExitCode::SUCCESS`, catches any `compute_path` error and forces `PathPlan::safe_fallback()`, plus a defense-in-depth `/usr/bin` string check even on success); exactly one `setenv` call, none in dry-run; path logged only as a blake3 hash; `LogBuffer` threaded through `main.rs`/`cli.rs` into the `Run` branch; 7 tests incl. sabotage (env.home/shell return Err) and setenv-failure paths. Caught and reverted an out-of-scope rewrite of T12's `login_capture.rs` by the implementer subagent — see Accumulated Learnings |
 | T16 — src/commands/print.rs — pure, no-side-effects PATH print | `[x]` | Reuses `run::compute_path`/`PathPlan::safe_fallback` via new `pub(crate)` accessors (`entries()`, `tier()`) on `PathPlan`; PATH to stdout, `tier=<t> entries=<n>` to stderr; no `Launchctl` param at all, no `rotate_if_needed` call; always `ExitCode::SUCCESS`; 3 tests incl. byte-equality with what `run` would publish and a sabotage-prints-safe-fallback case |
 | T17 — src/commands/install.rs + agent/ template — idempotent install of plist + binary | `[x]` | Copy binary + render/validate plist (parse + plutil-lint) + `bootout→bootstrap→kickstart→getenv` verify, atomic NamedTempFile+persist throughout, rollback restores `.bak` plist (or removes on fresh install) + best-effort bootout on any failure after the plist lands; `install` returns `ExitCode::FAILURE` on real failure (unlike `run`'s always-succeed). New `SystemPlist` adapter, new `Env::skip_plutil()`, new `agent/com.nickcampbell.dev-path.plist` template. 9 tests incl. rollback, idempotency, verification-failure, and one real-adapter end-to-end test against a stub launchctl script. Caught and fixed a real safety hazard in `tests/cli.rs` — see Accumulated Learnings |
-| T18 — src/commands/uninstall.rs — clean, idempotent removal | `[ ]` | |
+| T18 — src/commands/uninstall.rs — clean, idempotent removal | `[x]` | Reuses `install::{LABEL, BINARY_NAME, default_prefix, default_agent_dir}` (widened `BINARY_NAME` to `pub(crate)`) so it never disagrees with `install` about what to remove; `bootout` (NonZeroExit swallowed) → remove plist/`.bak`/prefix (NotFound-tolerant, any other I/O error propagates) → `unsetenv PATH` always issued and any failure propagates (no documented "expected failure" case for it); log files untouched, mentioned in summary; `ExitCode::FAILURE` on real failure. 5 tests incl. install-then-uninstall, clean-state, double-run, dry-run, and unsetenv-failure-not-swallowed |
 | T19 — src/commands/status.rs — agent loaded state + current launchd PATH | `[ ]` | |
 
 ---
@@ -107,6 +107,10 @@
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T18
+
+- `src/commands/uninstall.rs` is real: `pub fn uninstall(env, launchctl, log, prefix: Option<PathBuf>, agent_dir: Option<PathBuf>, dry_run) -> ExitCode`. No `Plist` param — uninstall never parses or renders anything. Resolves the exact same `prefix`/`agent_dir`/`plist_dest`/`binary_dest` paths `install` would via the shared `install::{LABEL, BINARY_NAME, default_prefix, default_agent_dir}` — the two commands can never disagree about what belongs to this install. Sequence: `bootout` (NonZeroExit = "wasn't loaded," swallowed; Spawn fatal) → remove plist + `.bak` + prefix dir via `remove_file_if_exists`/`remove_dir_if_exists` helpers that tolerate only `io::ErrorKind::NotFound` → `unsetenv("PATH")` always issued, any error propagates (no "expected failure" case exists for it, unlike bootout) → summary that always mentions the preserved `~/Library/Logs` directory. `cli.rs`'s stale `TODO(T18)` comment about threading `Plist` into uninstall is gone — resolved as "not needed."
 
 ### After T17
 

@@ -36,8 +36,10 @@ const RAW_TEMPLATE: &str = include_str!("../../agent/com.nickcampbell.dev-path.p
 /// A reverse-DNS-style bundle identifier, not a filesystem path.
 pub(crate) const LABEL: &str = "com.nickcampbell.dev-path";
 
-/// The installed binary's file name inside `prefix`.
-const BINARY_NAME: &str = "dev-path-agent";
+/// The installed binary's file name inside `prefix`. `pub(crate)` so
+/// `uninstall` (T18) can find the exact file `install` placed without
+/// duplicating the string literal.
+pub(crate) const BINARY_NAME: &str = "dev-path-agent";
 
 /// Default install prefix: `~/Library/Application Support/dev-path-agent`.
 /// A user-writable, no-sudo-required, macOS-conventional location.
