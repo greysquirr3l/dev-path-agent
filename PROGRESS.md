@@ -56,7 +56,7 @@
 | Task | Status | Notes |
 |---|---|---|
 | T13 — src/cli.rs + src/main.rs — clap derive skeleton, env wiring | `[x]` | `main.rs` constructs `SystemEnv`/`SystemLaunchctl` once, threads `&dyn Env`/`&dyn Launchctl` through `Cli::run` into all 5 command stubs; `Plist` deliberately deferred to T17 (marked with `TODO(T17)`); fixed a real clap-derive bug where `default_value_t` on `dry_run: bool` broke both the bare `--dry-run` flag and the `DEV_PATH_DRY_RUN=1` env fallback — switched to `ArgAction::SetTrue` + `BoolishValueParser` |
-| T14 — src/logging.rs — tracing subscriber + atomic log rotation | `[ ]` | |
+| T14 — src/logging.rs — tracing subscriber + atomic log rotation | `[x]` | `LogBuffer::init()` installs a JSON `tracing` subscriber exactly once (`OnceLock` guard); `RotatingWriter` rotates on the held fd's own metadata (not a path stat, since rename doesn't invalidate an open fd); `rotate_if_needed()` handles pre-init rotation; every I/O failure swallowed, never propagated; 6 tests incl. a self-re-exec test to isolate the process-global tracing dispatcher from `login_capture`'s `#[traced_test]` tests |
 | T15 — src/commands/run.rs — fail-safe PATH publication with tiered fallback | `[ ]` | |
 | T16 — src/commands/print.rs — pure, no-side-effects PATH print | `[ ]` | |
 | T17 — src/commands/install.rs + agent/ template — idempotent install of plist + binary | `[ ]` | |
@@ -95,12 +95,17 @@
 - T12: `wait_timeout::ChildExt::wait_timeout` plus `child.kill()`/`child.wait()` on the `None` (still-running) branch reaps the process cleanly — no orphaned children in tests. Read stdout only *after* confirming in-time success, avoiding a pipe-buffer deadlock. `#[traced_test]` + `logs_contain(...)` (from `tracing-test`) is the working pattern for asserting `tracing::warn!` fields fire.
 - Orchestrator note: T01-T11 had accumulated `#[allow(clippy::expect_used, clippy::unwrap_used, reason = "...")]` on every test module — forbidden by project convention (only `#[expect(...)]` is allowed). Fixed codebase-wide; discovered that `#[expect]` requires the lint to actually fire in scope, so modules using only `.expect()` and never raw `.unwrap()` must list only `clippy::expect_used`, and two domain test modules (`error.rs`, `tier.rs`) needed no suppression at all. Watch for this pattern recurring in future task subagents that copy-paste the old template.
 - T13: `#[arg(long, env = "...", default_value_t = false)]` on a `bool` field switches clap-derive from `ArgAction::SetTrue` (bare-flag inference) to `ArgAction::Set`, which then rejects both a bare `--dry-run` and boolish env values like `DEV_PATH_DRY_RUN=1`. Use `action = clap::ArgAction::SetTrue` + `value_parser = clap::builder::BoolishValueParser::new()` instead for any bool flag with an env fallback.
+- T14: `tracing`'s global dispatcher is process-wide, so any test calling `LogBuffer::init()` races every other test in the same `cargo test` binary that also claims a global subscriber (e.g. `login_capture`'s `#[traced_test]` tests). Fixed by re-executing just that one test in a filtered child process (`Command::new(current_exe()).arg("--exact").arg(test_name)`) so it's guaranteed to be the sole claimant regardless of test scheduling. Any future test that needs `tracing::subscriber::set_global_default` should follow the same pattern rather than relying on test ordering.
 
 ## Codebase State
 
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T14
+
+- `src/logging.rs` is real: `LogBuffer::new(path)` / `.with_max_bytes(n)` / `.rotate_if_needed()` / `.init()`. `init()` installs `tracing_subscriber::registry().with(fmt::layer().json().with_writer(RotatingWriter))` as the process-global default, guarded by a `OnceLock<()>` so a second call returns `LogError::AlreadyInitialized` instead of panicking or silently re-initializing. Rotation is atomic (`fs::rename` to `.old` + fresh `File::create`) and happens two ways: explicitly via `rotate_if_needed()` (for `run` to call once at startup) and per-write inside `RotatingWriter`, which checks the *held file descriptor's* metadata rather than re-stat'ing the path. `LogBuffer` is not yet wired into any of the five commands — that lands with T15-T19 as each command adopts it.
 
 ### After T13
 
