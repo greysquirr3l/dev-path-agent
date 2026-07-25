@@ -45,7 +45,7 @@
 | T09 — src/adapters/system_env.rs — SystemEnv real impl | `[x]` | 7-method Env trait impl, all env reads in `from_env` only; 9 unit tests with process-wide ENV_LOCK for parallel test runner safety |
 | T10 — src/adapters/system_launchctl.rs — SystemLaunchctl real impl | `[x]` | All 7 Launchctl methods implemented; `format_target` helper for gui/uid; per-method stderr capture; 9 tests (2 unit, 7 stub integration) including argv assertion and nonzero-exit error mapping; sole production site of `Command::new("launchctl")` |
 | T11 — src/adapters/homebrew.rs — keg-only formula discovery via filesystem | `[x]` | detect_prefix checks /opt/homebrew then /usr/local; discover_keg_only_bins is infallible (returns empty Vec on any FS error); alias dedup by canonical target with unversioned-name preference via alphabetical sort; 8 tests cover linked/keg-only/no-bin-dir/alias-dedup/missing-prefix/missing-opt/merge scenarios |
-| T12 — src/adapters/login_capture.rs — login-shell PATH capture with hard timeout | `[ ]` | |
+| T12 — src/adapters/login_capture.rs — login-shell PATH capture with hard timeout | `[x]` | `wait_timeout::ChildExt` for hard timeout, kill+reap on timeout; strict validator rejects multi-line/oversized/disallowed-char/missing-usr_bin output; every failure path is `Ok(None)` + `tracing::warn!(reason=...)`, never `Err`; 9 unit tests incl. sub-5s hung-shell test and tracing WARN assertion |
 
 ---
 
@@ -92,12 +92,17 @@
 - T01: The `doc_markdown` pedantic lint requires backticks on identifier-looking words in doc comments (`LaunchAgent`, `LaunchAgents`). Bare words fail.
 - T01: `missing_errors_doc` requires `# Errors` doc sections on functions that return `Result`. Stub functions in commands/ and the port traits all need them.
 - T01: The plan's preflight command in `wiggum-plan.toml` includes `-A clippy::multiple_crate_versions` because transitive deps (e.g. `syn` 2.x and 3.x) coexist. Without the command-line allow, the lint fires from `-D warnings` and breaks preflight.
+- T12: `wait_timeout::ChildExt::wait_timeout` plus `child.kill()`/`child.wait()` on the `None` (still-running) branch reaps the process cleanly — no orphaned children in tests. Read stdout only *after* confirming in-time success, avoiding a pipe-buffer deadlock. `#[traced_test]` + `logs_contain(...)` (from `tracing-test`) is the working pattern for asserting `tracing::warn!` fields fire.
 
 ## Codebase State
 
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T12
+
+- `capture_login_path(shell: &Path, timeout: Duration) -> Result<Option<String>, DomainError>` in `src/adapters/login_capture.rs` is real. Runs `<shell> -l -c 'printf %s "$PATH"'`, hard-kills on timeout via `wait_timeout`, validates strictly (single line, `/usr/bin` present, allowed charset, length cap), and collapses every failure mode to `Ok(None)` with a `tracing::warn!` audit trail. No env reads in this module — shell/timeout are caller-supplied parameters. The `run` command (T15) will call this as tier 1 of the fallback chain.
 
 ### After T01
 
