@@ -1,9 +1,9 @@
 # ci.yml — full preflight on every push and pull request.
 #
 # Mirrors the preflight chain in wiggum-plan.toml: build, test, fmt, lint
-# (full nick.md clippy profile), audit, cargo-deny. cargo-deny is run with
-# network access so it always fetches fresh advisories (the explicit fix for
-# the stale-cache gotcha from nick.md).
+# (full nick.md clippy profile). Dependency advisories and license/ban checks
+# run separately in security.yml (daily cron + Cargo.toml/Cargo.lock changes
+# only) so ordinary pushes aren't blocked on network-dependent scans.
 #
 # Actions are pinned to full SHAs, not mutable tags (nick.md security rule).
 # The pinned SHAs are reviewed periodically and bumped via dependabot-style
@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: checkout
-        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0   # v7.0.0
 
       - name: install Rust 1.96.0
         uses: dtolnay/rust-toolchain@3b3c2b1eb00b85fa6bb4645f1a7a2b18b8edc4c4   # master @ 2026-01-15
@@ -41,7 +41,7 @@ jobs:
           components: rustfmt
 
       - name: cache cargo
-        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57   # v4.2.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         with:
           path: |
             ~/.cargo/registry
@@ -50,11 +50,6 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
-
-      - name: install cargo-deny
-        uses: taiki-e/install-action@7572810d7dd469b651bb7793945692cf78da5dd7   # main
-        with:
-          tool: cargo-deny
 
       # ── Format check ──────────────────────────────────────────────────────
       - name: cargo fmt --all --check
@@ -80,14 +75,3 @@ jobs:
           -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic
           -D clippy::indexing_slicing -D clippy::cast_ptr_alignment
           -D clippy::suspicious -D warnings
-
-      # ── Advisories ───────────────────────────────────────────────────────
-      - name: cargo audit
-        run: cargo audit
-
-      # ── License / source / ban checks ────────────────────────────────────
-      # The fresh-advisory-fetch run. CI always has network access, so this
-      # is the one that catches what local cache misses. See the stale-cache
-      # warning in deny.toml.
-      - name: cargo deny --all-features check
-        run: cargo deny --all-features check

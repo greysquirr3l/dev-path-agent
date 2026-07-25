@@ -1,13 +1,27 @@
-# auto-tag.yml — derive a `v<version>` tag from CI's commit SHA and push it.
+# auto-tag.yml — derive a `v<version>` tag from Cargo.toml and push it, then
+# explicitly dispatch release.yml.
 #
-# This is the explicit fix for the GITHUB_TOKEN tag-push gotcha in nick.md:
-# when a workflow pushes a tag via GITHUB_TOKEN, GitHub blocks
-# `on: push: tags` on other workflows (loop prevention). The fix is the
-# workflow_run pattern: this workflow triggers on workflow_run from CI, and
-# release.yml triggers on workflow_run from auto-tag.yml.
+# Two gotchas this workflow exists to solve (both documented in nick.md):
 #
-# The tag is derived from the CI commit SHA, so the same workflow works for
-# every trigger type (`workflow_run`, `push`, `workflow_dispatch`).
+# 1. GITHUB_TOKEN tag-push loop prevention: a tag pushed using the default
+#    GITHUB_TOKEN does NOT trigger `on: push: tags` on other workflows (GitHub
+#    blocks this to prevent infinite loops). release.yml's `push: tags: v*`
+#    trigger exists only as a fallback for a maintainer pushing a tag with
+#    their own credentials — the load-bearing trigger is the explicit
+#    `gh workflow run release.yml` dispatch below, which requires
+#    `actions: write`.
+#
+# 2. workflow_run privilege escalation ("pwn request"): this workflow reacts
+#    to CI's completion, and CI also runs on `pull_request` (including PRs
+#    from forks). A workflow_run event for a fork-PR-triggered CI run still
+#    executes in the base repo's context with this workflow's full
+#    `contents: write` permissions and secrets. Gating strictly on
+#    `head_branch == 'main'` closes this: CI only reports head_branch ==
+#    'main' when it ran against a direct push to main, never a PR branch.
+#    We also check out `main` directly rather than trusting
+#    `workflow_run.head_sha`, since that field is payload data from the
+#    triggering run and shouldn't be blindly executed against. Given the
+#    branch gate, main's HEAD is the same commit CI validated.
 
 name: auto-tag
 
@@ -16,10 +30,11 @@ on:
     workflows: [ci]
     types: [completed]
 
-# Least-privilege per nick.md. We only need to write refs/tags and read
-# the cargo metadata; no `packages: write` or `pull-requests: write`.
+# Least-privilege per nick.md. contents:write to push the tag, actions:write
+# to explicitly dispatch release.yml (see gotcha #1 above).
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
@@ -28,13 +43,16 @@ concurrency:
 jobs:
   resolve-tag:
     name: resolve-tag
-    if: github.event.workflow_run.conclusion == 'success'
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
     runs-on: macos-latest
     timeout-minutes: 5
     steps:
-      - name: checkout
-        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11   # v4.1.1
+      - name: checkout main
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0   # v7.0.0
         with:
+          ref: main
           fetch-depth: 0
 
       - name: resolve version from Cargo.toml
@@ -50,24 +68,29 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Resolved version: $version"
 
-      - name: fetch the CI commit
-        id: commit
-        run: |
-          sha="${{ github.event.workflow_run.head_sha }}"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          git fetch --no-tags origin "$sha"
-          git checkout -f "$sha"
-
       - name: push tag
+        id: push
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          SHA:     ${{ steps.commit.outputs.sha }}
         run: |
           # Idempotent: if the tag already exists, this is a no-op. The
           # `force` form would overwrite tags, which we never want.
           if git rev-parse "refs/tags/v${VERSION}" >/dev/null 2>&1; then
             echo "tag v${VERSION} already exists; skipping"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git tag "v${VERSION}" "$SHA"
+          git tag "v${VERSION}" HEAD
           git push origin "v${VERSION}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: trigger release workflow
+        if: steps.push.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION:  ${{ steps.version.outputs.version }}
+        run: |
+          # A GITHUB_TOKEN tag push doesn't retrigger other workflows'
+          # `on: push: tags` (gotcha #1 above), so dispatch release.yml
+          # explicitly.
+          gh workflow run release.yml --ref "v${VERSION}" -f tag="v${VERSION}"

@@ -1,0 +1,89 @@
+# security.yml — dependency advisories and license/ban checks.
+#
+# Split out of ci.yml so ordinary code-only pushes aren't blocked on
+# network-dependent scans: runs on Cargo.toml/Cargo.lock changes, a daily
+# schedule (to catch newly-published advisories against an unchanged lock
+# file), and on demand. Always has network access, so it always fetches
+# fresh advisories (the explicit fix for the stale-cache gotcha in
+# nick.md / deny.toml).
+#
+# Runs on ubuntu-latest rather than macos-latest: cargo-audit and cargo-deny
+# only inspect Cargo.lock/Cargo.toml metadata, they don't compile the crate,
+# and this Cargo.toml has no target-specific dependency tables — so the
+# result doesn't depend on host platform, and Linux runners are cheaper.
+#
+# Actions are pinned to full SHAs, not mutable tags (nick.md security rule).
+
+name: security
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/security.yml"
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/security.yml"
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cargo-audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0   # v7.0.0
+
+      - name: install Rust 1.96.0
+        uses: dtolnay/rust-toolchain@3b3c2b1eb00b85fa6bb4645f1a7a2b18b8edc4c4   # master @ 2026-01-15
+        with:
+          toolchain: "1.96.0"
+
+      - name: install cargo-audit
+        uses: taiki-e/install-action@7572810d7dd469b651bb7793945692cf78da5dd7   # main
+        with:
+          tool: cargo-audit
+
+      - name: cargo audit
+        run: cargo audit
+
+  cargo-deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0   # v7.0.0
+
+      - name: install Rust 1.96.0
+        uses: dtolnay/rust-toolchain@3b3c2b1eb00b85fa6bb4645f1a7a2b18b8edc4c4   # master @ 2026-01-15
+        with:
+          toolchain: "1.96.0"
+
+      - name: install cargo-deny
+        uses: taiki-e/install-action@7572810d7dd469b651bb7793945692cf78da5dd7   # main
+        with:
+          tool: cargo-deny
+
+      # Network access, so this always fetches fresh advisory data rather
+      # than trusting a possibly-stale local cache. See deny.toml.
+      - name: cargo deny --all-features check
+        run: cargo deny --all-features check

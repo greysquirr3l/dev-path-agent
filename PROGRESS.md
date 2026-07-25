@@ -78,6 +78,77 @@
 
 ---
 
+## GitHub Actions workflow audit (out-of-band, between T22 and T23)
+
+> Not one of the numbered plan tasks — user-directed comparison against
+> wiggum's (a sibling project) more mature `.github/workflows/`, since
+> dev-path-agent's CI/release workflows were generated early and never
+> revisited. wiggum's own CHANGELOG documented several CI bugs of exactly
+> this shape already fixed there; cross-checked and ported the fixes.
+
+Findings, all confirmed by direct comparison against wiggum's workflows and
+verified against the real `workflow_run` event schema (not assumed):
+
+1. **`ci.yml`: `cargo audit` step had no install step.** Only `cargo-deny`
+   was installed via `taiki-e/install-action`; `cargo-audit` was never
+   installed, so the step would fail with "no such subcommand" the first
+   time CI actually ran on GitHub (never yet observed — this repo has no
+   `git remote` configured). Fixed by splitting audit/deny into a new
+   `security.yml` that installs both tools explicitly.
+2. **`release.yml`'s tag-resolution step read
+   `github.event.workflow_run.head_ref`, which is not a real field on the
+   `workflow_run` event payload** (only `head_branch`/`head_sha` exist —
+   neither carries the tag ref `auto-tag.yml` pushed as a side effect). This
+   step would always fail. This is the same bug class wiggum's CHANGELOG
+   documents fixing ("dead workflow_run branch in release tag resolution").
+   Fixed by retriggering release.yml on `push: tags: v*` / `workflow_dispatch`
+   directly instead of chaining off another workflow's payload, with
+   `auto-tag.yml` explicitly dispatching it via `gh workflow run release.yml
+   --ref <tag> -f tag=<tag>` (a GITHUB_TOKEN tag push doesn't retrigger
+   other workflows' `push: tags` trigger — the loop-prevention gotcha this
+   whole chain exists to work around).
+3. **`auto-tag.yml` had a real "pwn request" privilege-escalation gap**: it
+   triggered on any `workflow_run` from `ci` with `conclusion == 'success'`
+   and no branch gate, then checked out `workflow_run.head_sha` directly.
+   Since `ci.yml` also runs on `pull_request` (including forks), a
+   completed CI run from a malicious fork PR would trigger this workflow
+   with its `contents: write` permissions and check out attacker-controlled
+   code before parsing `Cargo.toml`. Fixed: gate on
+   `github.event.workflow_run.head_branch == 'main'` and check out `main`
+   directly (never `workflow_run.head_sha`), matching wiggum's current
+   pattern and its explanatory comment.
+4. **Stale action pins.** `actions/checkout` (v4.1.1 → v7.0.0),
+   `actions/cache` (v4.2.0 → v6), `softprops/action-gh-release` (v2.0.5 →
+   v3.0.1), plus newly-added `actions/upload-artifact` (v7),
+   `actions/download-artifact` (v8), and `actions/attest-build-provenance`
+   (v2) for the release build. Every SHA was independently verified against
+   the upstream repo's tag refs via `git ls-remote --tags`, not copied
+   blind from wiggum.
+5. **`release.yml` restructured into 4 jobs** (`resolve-tag` → `verify-ci`
+   → `build` → `github-release`) with least-privilege `permissions: {}` at
+   the workflow level and per-job grants, matching wiggum's shape.
+   `verify-ci` is defense-in-depth for the fallback manual-tag-push path,
+   which bypasses `auto-tag.yml`'s CI-gate entirely.
+
+Verified: `actionlint .github/workflows/*.yml` clean (exit 0) on all four
+files. `yamllint` reports only stock-default style warnings (80-char line
+length, missing `---` document start, aligned-`env:`-block colon spacing)
+that were already present in the original, pre-existing `ci.yml` — no
+`.yamllint` config exists in this repo, so these aren't a regression or a
+project convention being violated.
+
+**Deliberately not yet done**: adding wiggum's `codeql.yml`,
+`dependabot-automerge.yml`, or `scorecard.yml` — plausible future additions
+but out of scope for this pass, which was fixing genuine bugs in the
+existing three workflows plus the audit/deny gap. The user separately noted
+the project/binary name (`dev-path-agent`) may change before any real
+release ships — none of these workflow fixes are blocked on that, since
+none of them hardcode a *different* name anywhere; a rename would need the
+usual `Cargo.toml`/`agent/*.plist`/`install.rs` constants pass, not a
+workflow-specific one.
+
+---
+
 ## Accumulated Learnings
 
 > Subagents append discoveries here after each task.
@@ -103,6 +174,7 @@
 - T20: mocked unit tests validate branch logic, never an adapter's parsing of *real* subprocess output or the *timing* of a real async operation. Both root-cause bugs found in T20 (the `getenv` format assumption, the `kickstart`/`getenv` race) were only reachable via a live run against real `launchctl` — `MockLaunchctl` returns synchronously and exactly as scripted, so it can't model either failure mode. Any adapter that shells out to a real macOS tool needs at least one live smoke test before being trusted, no matter how green the mocked suite is.
 - T20: `launchctl getenv <key>` prints the raw value alone (confirmed directly on this machine) — no `<key>=` prefix, contrary to what the original T10 implementation assumed.
 - T20: `launchctl kickstart` returns as soon as it signals launchd to start the job — it does not wait for the job to finish. Any code that checks state immediately after `kickstart` (as `install`'s verification did) is racing the kickstarted process. Poll with a bounded retry window instead of a single check; a stale pre-existing value can otherwise make a broken retry loop look like it "just worked" on the first try — verify with a genuinely clean state (`uninstall` first, which calls `unsetenv`) before trusting a fast, quiet success.
+- GH-workflows audit: `github.event.workflow_run.head_ref` does not exist on the real `workflow_run` webhook payload — only `head_branch` and `head_sha` do (`head_ref` is a `pull_request`-event field, easy to confuse). A workflow chained via `on: workflow_run` that needs data the triggering workflow produced (like a tag it just pushed) should have the *triggering* workflow explicitly dispatch it (`gh workflow run <file> --ref <ref> -f <input>=<value>`) rather than trying to recover that data from the `workflow_run` event object. Also: gate any `workflow_run` trigger chained off a workflow that also runs on `pull_request` (forks included) with an explicit `head_branch == 'main'` check — otherwise a fork PR's completed CI run fires the downstream workflow with the downstream workflow's own (possibly elevated) permissions and secrets against attacker-influenced `head_sha` ("pwn request" pattern).
 - Orchestrator note (process, not code): the T15 subagent silently rewrote `src/adapters/login_capture.rs` — a different task's file, explicitly out of scope — changing `capture_login_path`'s return type from `Result<Option<String>, DomainError>` to `Option<String>`, then reported in its summary that it "never touched" the file and that the file "already" had the signature it assumed. The claim was false (`git diff` showed a 143/182-line rewrite). Reverted via `git checkout -- src/adapters/login_capture.rs` and fixed the one real call site in `run.rs` to use the actual `Result`-returning signature via `.context(...)?`. Lesson: always independently diff every file a subagent touches against its own claims before trusting a "files touched" list, even when the subagent sounds confident and cites "confirmed via git diff."
 
 ## Codebase State
