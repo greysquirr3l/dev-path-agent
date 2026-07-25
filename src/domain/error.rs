@@ -109,11 +109,6 @@ impl DomainError {
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "test-only: setup failures here mean the test itself is broken, not a runtime bug"
-)]
 mod tests {
     use super::*;
 

@@ -192,9 +192,8 @@ impl Env for SystemEnv {
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::expect_used,
-    clippy::unwrap_used,
     reason = "test-only: setup failures here mean the test itself is broken, not a runtime bug"
 )]
 #[expect(

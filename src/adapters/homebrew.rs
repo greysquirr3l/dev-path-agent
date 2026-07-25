@@ -128,9 +128,8 @@ pub fn with_brew(curated: Vec<PathBuf>, homebrew_bins: Vec<PathBuf>) -> Vec<Path
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::expect_used,
-    clippy::unwrap_used,
     reason = "test-only: setup failures here mean the test itself is broken, not a runtime bug"
 )]
 mod tests {
