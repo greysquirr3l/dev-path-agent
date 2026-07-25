@@ -50,6 +50,8 @@ pub struct SystemEnv {
     timeout: Duration,
     /// Whether the run is a dry run (`$DEV_PATH_DRY_RUN`).
     dry_run: bool,
+    /// Whether `install` should skip `plutil -lint` (`$DEV_PATH_SKIP_PLUTIL`).
+    skip_plutil: bool,
 }
 
 impl SystemEnv {
@@ -155,6 +157,20 @@ impl SystemEnv {
             _ => false,
         };
 
+        // 8. DEV_PATH_SKIP_PLUTIL — same boolish parse as DEV_PATH_DRY_RUN.
+        let skip_plutil = match std::env::var("DEV_PATH_SKIP_PLUTIL") {
+            Ok(s) if !s.is_empty() => match s.to_ascii_lowercase().as_str() {
+                "1" | "true" | "yes" | "on" => true,
+                "0" | "false" | "no" | "off" => false,
+                _ => {
+                    return Err(EnvError::Parse(format!(
+                        "DEV_PATH_SKIP_PLUTIL={s:?} is not a recognised truthy/falsy value"
+                    )));
+                }
+            },
+            _ => false,
+        };
+
         Ok(Self {
             home,
             shell,
@@ -163,6 +179,7 @@ impl SystemEnv {
             log_path,
             timeout,
             dry_run,
+            skip_plutil,
         })
     }
 }
@@ -188,6 +205,9 @@ impl Env for SystemEnv {
     }
     fn dry_run(&self) -> Result<bool, EnvError> {
         Ok(self.dry_run)
+    }
+    fn skip_plutil(&self) -> Result<bool, EnvError> {
+        Ok(self.skip_plutil)
     }
 }
 
@@ -377,6 +397,40 @@ mod tests {
     fn dry_run_invalid_value_is_parse_error() {
         let err = with_env(
             &[("HOME", "/Users/test"), ("DEV_PATH_DRY_RUN", "maybe")],
+            || SystemEnv::from_env().expect_err("expected parse error"),
+        );
+        assert!(matches!(err, EnvError::Parse(_)), "got: {err}");
+    }
+
+    #[test]
+    fn skip_plutil_variants() {
+        for (val, expected) in [
+            ("1", true),
+            ("true", true),
+            ("TRUE", true),
+            ("Yes", true),
+            ("0", false),
+            ("false", false),
+            ("FALSE", false),
+            ("no", false),
+            ("", false), // empty string → default false
+        ] {
+            let env = with_env(
+                &[("HOME", "/Users/test"), ("DEV_PATH_SKIP_PLUTIL", val)],
+                || SystemEnv::from_env().expect("from_env"),
+            );
+            assert_eq!(
+                env.skip_plutil().expect("skip_plutil"),
+                expected,
+                "DEV_PATH_SKIP_PLUTIL={val:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn skip_plutil_invalid_value_is_parse_error() {
+        let err = with_env(
+            &[("HOME", "/Users/test"), ("DEV_PATH_SKIP_PLUTIL", "maybe")],
             || SystemEnv::from_env().expect_err("expected parse error"),
         );
         assert!(matches!(err, EnvError::Parse(_)), "got: {err}");

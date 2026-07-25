@@ -5,3 +5,4 @@ pub mod homebrew;
 pub mod login_capture;
 pub mod system_env;
 pub mod system_launchctl;
+pub mod system_plist;

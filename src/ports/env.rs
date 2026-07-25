@@ -80,6 +80,16 @@ pub trait Env: Send + Sync {
     /// Returns `EnvError::Parse` if `DEV_PATH_DRY_RUN` is not a
     /// recognised truthy/falsy value.
     fn dry_run(&self) -> Result<bool, EnvError>;
+
+    /// Whether `install` should skip `plutil -lint` validation of the
+    /// rendered plist. Used in environments where `plutil` isn't on
+    /// `PATH` (CI, non-macOS test runners).
+    ///
+    /// # Errors
+    ///
+    /// Returns `EnvError::Parse` if `DEV_PATH_SKIP_PLUTIL` is not a
+    /// recognised truthy/falsy value.
+    fn skip_plutil(&self) -> Result<bool, EnvError>;
 }
 
 // ─── Recording mock (test-support) ───────────────────────────────────────────
@@ -103,6 +113,8 @@ pub struct MockEnv {
     pub timeout: std::sync::Mutex<Option<Duration>>,
     /// Return value for `dry_run`. `None` → `Ok(false)`.
     pub dry_run: std::sync::Mutex<Option<bool>>,
+    /// Return value for `skip_plutil`. `None` → `Ok(false)`.
+    pub skip_plutil: std::sync::Mutex<Option<bool>>,
 }
 
 #[cfg(any(test, feature = "test"))]
@@ -117,6 +129,7 @@ impl MockEnv {
             log_path: std::sync::Mutex::new(None),
             timeout: std::sync::Mutex::new(None),
             dry_run: std::sync::Mutex::new(None),
+            skip_plutil: std::sync::Mutex::new(None),
         }
     }
 }
@@ -172,6 +185,13 @@ impl Env for MockEnv {
             .dry_run
             .lock()
             .expect("MockEnv::dry_run lock poisoned")
+            .unwrap_or(false))
+    }
+    fn skip_plutil(&self) -> Result<bool, EnvError> {
+        Ok(self
+            .skip_plutil
+            .lock()
+            .expect("MockEnv::skip_plutil lock poisoned")
             .unwrap_or(false))
     }
 }

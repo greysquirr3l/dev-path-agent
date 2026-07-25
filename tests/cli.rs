@@ -85,7 +85,26 @@ fn install_help_lists_prefix_agent_dir_and_dry_run_flags() {
 
 #[test]
 fn all_subcommands_parse() {
-    for sub in ["run", "print", "install", "uninstall", "status"] {
+    // `install`/`uninstall` are no longer stubs (T17/T18): running them
+    // without `--dry-run` would mutate this machine's real
+    // ~/Library/LaunchAgents and load a real launchd agent. `--dry-run`
+    // plus a tempdir `--prefix`/`--agent-dir` is defense in depth — even
+    // if dry-run ever regressed, the mutation would land in a tempdir,
+    // never the real install location.
+    let tmp = tempfile::tempdir().expect("tempdir for install/uninstall smoke test");
+
+    for sub in ["run", "print", "status"] {
         dev_path_agent().arg(sub).assert().success();
+    }
+    for sub in ["install", "uninstall"] {
+        dev_path_agent()
+            .arg(sub)
+            .arg("--dry-run")
+            .arg("--prefix")
+            .arg(tmp.path().join("prefix"))
+            .arg("--agent-dir")
+            .arg(tmp.path().join("agent-dir"))
+            .assert()
+            .success();
     }
 }

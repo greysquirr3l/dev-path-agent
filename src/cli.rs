@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 
 use crate::logging::LogBuffer;
-use crate::ports::{Env, Launchctl};
+use crate::ports::{Env, Launchctl, Plist};
 
 /// dev-path-agent — exports a complete developer PATH to launchd at login.
 #[derive(Parser, Debug)]
@@ -102,16 +102,22 @@ impl Cli {
         &self,
         env: &dyn Env,
         launchctl: &dyn Launchctl,
+        plist: &dyn Plist,
         log: &LogBuffer,
     ) -> anyhow::Result<ExitCode> {
-        // TODO(T17): thread &dyn Plist into install/uninstall once the real
-        // Plist adapter exists.
+        // TODO(T18): thread &dyn Plist into uninstall once it needs it.
         let exit = match &self.command {
             Command::Run(c) => crate::commands::run::run(env, launchctl, log, c.common.dry_run),
             Command::Print(_c) => crate::commands::print::print(env, log),
-            Command::Install(c) => {
-                crate::commands::install::install(env, launchctl, c.common.dry_run)
-            }
+            Command::Install(c) => crate::commands::install::install(
+                env,
+                launchctl,
+                plist,
+                log,
+                c.prefix.clone(),
+                c.agent_dir.clone(),
+                c.common.dry_run,
+            ),
             Command::Uninstall(c) => {
                 crate::commands::uninstall::uninstall(env, launchctl, c.common.dry_run)
             }

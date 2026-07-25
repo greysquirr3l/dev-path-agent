@@ -8,6 +8,7 @@ use clap::Parser;
 
 use dev_path::adapters::system_env::SystemEnv;
 use dev_path::adapters::system_launchctl::SystemLaunchctl;
+use dev_path::adapters::system_plist::SystemPlist;
 use dev_path::cli::Cli;
 use dev_path::logging::LogBuffer;
 use dev_path::ports::Env;
@@ -28,6 +29,7 @@ fn main() -> anyhow::Result<ExitCode> {
         .launchctl_binary()
         .context("resolving launchctl binary path")?;
     let launchctl = SystemLaunchctl::new(launchctl_binary);
+    let plist = SystemPlist::new();
 
     let log_path = env.log_path().context("resolving log path")?;
     let log = LogBuffer::new(log_path);
@@ -36,8 +38,6 @@ fn main() -> anyhow::Result<ExitCode> {
     // problem — surface it rather than running unobserved.
     log.init().context("initializing logging")?;
 
-    // TODO(T17): construct the real Plist adapter here and thread it into
-    // the install/uninstall dispatch once it exists.
-    cli.run(&env, &launchctl, &log)
+    cli.run(&env, &launchctl, &plist, &log)
         .context("running dev-path-agent command")
 }
