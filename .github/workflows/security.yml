@@ -51,7 +51,7 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0   # v7.0.0
 
       - name: install Rust 1.96.0
-        uses: dtolnay/rust-toolchain@3b3c2b1eb00b85fa6bb4645f1a7a2b18b8edc4c4   # master @ 2026-01-15
+        uses: dtolnay/rust-toolchain@2c7215f132e9ebf062739d9130488b56d53c060c   # master @ 2026-07-25
         with:
           toolchain: "1.96.0"
 
@@ -74,7 +74,7 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0   # v7.0.0
 
       - name: install Rust 1.96.0
-        uses: dtolnay/rust-toolchain@3b3c2b1eb00b85fa6bb4645f1a7a2b18b8edc4c4   # master @ 2026-01-15
+        uses: dtolnay/rust-toolchain@2c7215f132e9ebf062739d9130488b56d53c060c   # master @ 2026-07-25
         with:
           toolchain: "1.96.0"
 
