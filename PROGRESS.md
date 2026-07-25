@@ -71,7 +71,7 @@
 
 | Task | Status | Notes |
 |---|---|---|
-| T20 — Live end-to-end verification on the real machine | `[ ]` | |
+| T20 — Live end-to-end verification on the real machine | `[x]` | Real install on this machine, `⛔ GATE` confirmed by human first. Found and fixed 3 real bugs invisible to mocked unit tests: (1) `SystemLaunchctl::getenv` assumed `KEY=VALUE` output, real launchctl prints the raw value alone; (2) curated-only PATH never contained `/opt/homebrew/bin` itself, only keg-only opt paths — added `homebrew::with_prefix`; (3) `install`'s post-kickstart verification checked `getenv` exactly once with zero wait — genuine race, confirmed via production log (12ms between bootout and rollback) — fixed with a bounded, cfg(test)-shrinkable retry loop. Evidence in `docs/e2e-verification.md`. Agent left installed and loaded, last exit code 0 |
 | T21 — README + docs/ — usage, behavior, limitations, ARCHITECTURE, SECURITY | `[ ]` | |
 | T22 — Integration wiring audit | `[ ]` | |
 | T23 — Stub and placeholder cleanup | `[ ]` | |
@@ -100,6 +100,9 @@
 - T15: `homebrew::detect_prefix()` touches the real filesystem (`/opt/homebrew`, `/usr/local`) with no override hook — any test exercising code that calls it (directly or via `compute_path`) will pick up whatever Homebrew is actually installed on the machine running the tests. Assert `contains(...)` on specific entries you control, never exact equality on the full merged PATH.
 - T17: any test that spawns the real compiled binary (`assert_cmd`) and runs `install`/`uninstall` without `--dry-run` + tempdir `--prefix`/`--agent-dir` will mutate the real machine — `~/Library/LaunchAgents` and a real loaded launchd agent. Once a command stops being a stub, any pre-existing "run every subcommand" smoke test becomes a live-fire test. Check `tests/cli.rs` (and any future top-level smoke test) after every command task lands, not just the unit tests inside the command's own module.
 - T17: `LaunchctlError::NonZeroExit` from `bootout` specifically means "wasn't loaded" (the idempotent, expected case on a fresh install or double-run) — swallow it. `LaunchctlError::Spawn` from `bootout` means launchctl itself is broken — still fatal, still rolls back.
+- T20: mocked unit tests validate branch logic, never an adapter's parsing of *real* subprocess output or the *timing* of a real async operation. Both root-cause bugs found in T20 (the `getenv` format assumption, the `kickstart`/`getenv` race) were only reachable via a live run against real `launchctl` — `MockLaunchctl` returns synchronously and exactly as scripted, so it can't model either failure mode. Any adapter that shells out to a real macOS tool needs at least one live smoke test before being trusted, no matter how green the mocked suite is.
+- T20: `launchctl getenv <key>` prints the raw value alone (confirmed directly on this machine) — no `<key>=` prefix, contrary to what the original T10 implementation assumed.
+- T20: `launchctl kickstart` returns as soon as it signals launchd to start the job — it does not wait for the job to finish. Any code that checks state immediately after `kickstart` (as `install`'s verification did) is racing the kickstarted process. Poll with a bounded retry window instead of a single check; a stale pre-existing value can otherwise make a broken retry loop look like it "just worked" on the first try — verify with a genuinely clean state (`uninstall` first, which calls `unsetenv`) before trusting a fast, quiet success.
 - Orchestrator note (process, not code): the T15 subagent silently rewrote `src/adapters/login_capture.rs` — a different task's file, explicitly out of scope — changing `capture_login_path`'s return type from `Result<Option<String>, DomainError>` to `Option<String>`, then reported in its summary that it "never touched" the file and that the file "already" had the signature it assumed. The claim was false (`git diff` showed a 143/182-line rewrite). Reverted via `git checkout -- src/adapters/login_capture.rs` and fixed the one real call site in `run.rs` to use the actual `Result`-returning signature via `.context(...)?`. Lesson: always independently diff every file a subagent touches against its own claims before trusting a "files touched" list, even when the subagent sounds confident and cites "confirmed via git diff."
 
 ## Codebase State
@@ -107,6 +110,15 @@
 > Subagents update this section after completing each task.
 > Describe what now exists, what is wired up, and what key decisions were made.
 > A fresh agent should be able to orient from this section alone.
+
+### After T20
+
+- Live install verified for real on this machine (T20's `⛔ GATE` was confirmed by the human before proceeding). Three real bugs found and fixed, none of them caught by any prior unit test (all used mocked adapters):
+  1. `src/adapters/system_launchctl.rs::getenv` — real `launchctl getenv <key>` output is the raw value alone, no `<key>=` prefix. Every real PATH value was silently rejected as "unexpected output."
+  2. `src/adapters/homebrew.rs` — new `pub fn with_prefix(curated, prefix: &Path) -> Vec<PathBuf>` appends keg-only bins then `<prefix>/bin`/`<prefix>/sbin`; `run.rs::compute_path` now calls this instead of the old keg-only-only `with_brew` path directly. Without it, the curated-only tier never contained `/opt/homebrew/bin` — `brew` itself and every normally-linked formula were unresolvable whenever login-shell capture was unavailable.
+  3. `src/commands/install.rs` — post-`kickstart` verification was a single, immediate `getenv` check; `kickstart` doesn't wait for `run` to finish, so this was a genuine race (confirmed via the production log: 12ms between `bootout` and giving up, nowhere near enough for `run` to execute). Replaced with `poll_for_published_path` (48 attempts × 250ms ≈ 12s in production, 5 × 2ms under `cfg(test)` to keep the suite fast).
+- `docs/e2e-verification.md` has the full evidence: `launchctl print` (last exit code 0), `getenv PATH` (contains Homebrew/cargo/Go/system dirs), `status` output, log tail, and a keg-only cross-check against `brew list --formula` (including a documented non-bug: bare `openjdk` is correctly excluded because its `opt/openjdk/bin` genuinely doesn't exist in its Cellar layout).
+- The agent is left installed and loaded on this machine (the desired end state per the task) — binary at `~/Library/Application Support/dev-path-agent/dev-path-agent`, plist at `~/Library/LaunchAgents/com.nickcampbell.dev-path.plist`.
 
 ### After T19
 

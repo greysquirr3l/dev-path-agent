@@ -49,6 +49,25 @@ pub(crate) fn default_prefix(home: &Path) -> PathBuf {
     home.join("Library/Application Support/dev-path-agent")
 }
 
+/// How many times to poll `getenv("PATH")` after `kickstart` before
+/// giving up. `kickstart` returns as soon as launchd starts the job —
+/// it does not wait for `run` to finish, and `run` can legitimately
+/// take several seconds (login-shell spawn, capture timeout). Shrunk
+/// under `cfg(test)` so a scripted-to-never-verify test doesn't spend
+/// real wall-clock time on a retry loop it can never win.
+#[cfg(not(test))]
+const VERIFY_MAX_ATTEMPTS: u32 = 48;
+#[cfg(test)]
+const VERIFY_MAX_ATTEMPTS: u32 = 5;
+
+/// Delay between `getenv` polls. 48 attempts × 250ms ≈ 12s in
+/// production — comfortably above the default 10s login-capture
+/// timeout plus overhead.
+#[cfg(not(test))]
+const VERIFY_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(250);
+#[cfg(test)]
+const VERIFY_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(2);
+
 /// Default `LaunchAgents` directory: `~/Library/LaunchAgents`. The
 /// standard per-user launchd agent directory — no sudo required.
 pub(crate) fn default_agent_dir(home: &Path) -> PathBuf {
@@ -193,18 +212,13 @@ fn install_inner(
         return Err(err).context("launchctl kickstart");
     }
 
-    let path_value = match launchctl.getenv("PATH") {
-        Ok(v) => v,
-        Err(err) => {
-            rollback(launchctl, uid, LABEL, &plist_dest, bak_path.as_deref());
+    let (verified_value, last_getenv_err) = poll_for_published_path(launchctl);
+
+    if verified_value.is_none() {
+        rollback(launchctl, uid, LABEL, &plist_dest, bak_path.as_deref());
+        if let Some(err) = last_getenv_err {
             return Err(err).context("launchctl getenv PATH");
         }
-    };
-    let verified = path_value
-        .as_deref()
-        .is_some_and(|v| !v.is_empty() && v.contains("/usr/bin"));
-    if !verified {
-        rollback(launchctl, uid, LABEL, &plist_dest, bak_path.as_deref());
         anyhow::bail!(
             "PATH verification failed after install; check the launchd log at {}",
             launchd_log.display()
@@ -219,6 +233,34 @@ fn install_inner(
     println!("Already-running GUI apps must be relaunched to see the new PATH.");
 
     Ok(())
+}
+
+/// Poll `getenv("PATH")` after `kickstart` until it returns a
+/// `/usr/bin`-containing value or `VERIFY_MAX_ATTEMPTS` is exhausted.
+///
+/// `kickstart` only signals launchd to start the job — it returns
+/// before `run` has necessarily finished. Checking `getenv` exactly
+/// once, immediately, is a race (confirmed on a real machine: `run`
+/// took several seconds to publish, and a single immediate check saw
+/// nothing yet).
+///
+/// Returns `(Some(verified_path), _)` on success, or `(None,
+/// last_observed_error)` — the second field is `None` if the loop only
+/// ever saw an unverified `Ok` (empty/missing `/usr/bin`), and `Some`
+/// if the last attempt hit a real `LaunchctlError`.
+fn poll_for_published_path(launchctl: &dyn Launchctl) -> (Option<String>, Option<LaunchctlError>) {
+    let mut last_err: Option<LaunchctlError> = None;
+    for attempt in 0..VERIFY_MAX_ATTEMPTS {
+        if attempt > 0 {
+            std::thread::sleep(VERIFY_POLL_INTERVAL);
+        }
+        match launchctl.getenv("PATH") {
+            Ok(Some(v)) if !v.is_empty() && v.contains("/usr/bin") => return (Some(v), None),
+            Ok(_) => last_err = None,
+            Err(err) => last_err = Some(err),
+        }
+    }
+    (None, last_err)
 }
 
 /// Copy the running binary into `prefix` atomically: write into a
@@ -593,5 +635,80 @@ mod tests {
         assert!(binary_dest.exists(), "binary must be installed");
         let plist_dest = fx.agent_dir.join(format!("{LABEL}.plist"));
         assert!(plist_dest.exists(), "plist must be installed");
+    }
+
+    /// Regression test for the `kickstart`/`getenv` race found on a
+    /// live install: `getenv` reports empty for the first two calls
+    /// (simulating `run` still being in flight after `kickstart`
+    /// returns) before reporting the published PATH. Every other
+    /// method delegates to an inner `MockLaunchctl` so call-order
+    /// assertions elsewhere aren't affected by this one.
+    struct DelayedGetenvLaunchctl {
+        inner: MockLaunchctl,
+        getenv_calls: std::sync::atomic::AtomicU32,
+    }
+
+    impl Launchctl for DelayedGetenvLaunchctl {
+        fn setenv(&self, key: &str, value: &str) -> Result<(), LaunchctlError> {
+            self.inner.setenv(key, value)
+        }
+        fn unsetenv(&self, key: &str) -> Result<(), LaunchctlError> {
+            self.inner.unsetenv(key)
+        }
+        fn getenv(&self, key: &str) -> Result<Option<String>, LaunchctlError> {
+            let n = self
+                .getenv_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.inner.getenv(key)?;
+            if n < 2 {
+                Ok(None)
+            } else {
+                Ok(Some("/usr/bin:/bin".to_owned()))
+            }
+        }
+        fn bootstrap(&self, uid: u32, plist: &Path) -> Result<(), LaunchctlError> {
+            self.inner.bootstrap(uid, plist)
+        }
+        fn bootout(&self, uid: u32, label: &str) -> Result<(), LaunchctlError> {
+            self.inner.bootout(uid, label)
+        }
+        fn kickstart(&self, uid: u32, label: &str) -> Result<(), LaunchctlError> {
+            self.inner.kickstart(uid, label)
+        }
+        fn print_agent(&self, uid: u32, label: &str) -> Result<String, LaunchctlError> {
+            self.inner.print_agent(uid, label)
+        }
+    }
+
+    #[test]
+    fn verification_retries_until_the_delayed_publish_lands() {
+        let fx = fixture();
+        let log_scratch = tempfile::tempdir().expect("log scratch");
+        let log = log_buffer_in(&log_scratch);
+        let launchctl = DelayedGetenvLaunchctl {
+            inner: MockLaunchctl::new(),
+            getenv_calls: std::sync::atomic::AtomicU32::new(0),
+        };
+        let plist = MockPlist::new();
+
+        let exit = install(
+            &fx.env,
+            &launchctl,
+            &plist,
+            &log,
+            Some(fx.prefix.clone()),
+            Some(fx.agent_dir.clone()),
+            false,
+        );
+
+        assert_eq!(
+            exit,
+            ExitCode::SUCCESS,
+            "install must retry past a transiently-empty getenv rather than failing on the first check"
+        );
+        assert!(
+            launchctl.getenv_calls.load(std::sync::atomic::Ordering::SeqCst) >= 3,
+            "expected at least 3 getenv attempts (2 empty + 1 verified)"
+        );
     }
 }

@@ -127,6 +127,29 @@ pub fn with_brew(curated: Vec<PathBuf>, homebrew_bins: Vec<PathBuf>) -> Vec<Path
     out
 }
 
+/// Merge `curated` with the full Homebrew contribution for a detected
+/// `prefix`: keg-only formula bin dirs, then `<prefix>/bin` and
+/// `<prefix>/sbin` last.
+///
+/// Keg-only bins come first so a formula's own binary always wins over
+/// anything `/opt/homebrew/bin` might also provide under the same name.
+/// `<prefix>/bin` is guaranteed to exist by `detect_prefix`'s own
+/// `bin/brew` check; `<prefix>/sbin` is not existence-checked, matching
+/// how `domain::path::build_path` treats system dirs — a PATH entry
+/// pointing at a missing directory is harmless.
+///
+/// Without this, a curated-only PATH (login-shell capture unavailable
+/// or invalid) never contains `/opt/homebrew/bin` itself, so `brew` and
+/// every normally-linked (non-keg-only) formula become unresolvable —
+/// found via a live end-to-end install on a real Homebrew machine.
+#[must_use]
+pub fn with_prefix(curated: Vec<PathBuf>, prefix: &Path) -> Vec<PathBuf> {
+    let mut homebrew_bins = discover_keg_only_bins(prefix);
+    homebrew_bins.push(prefix.join("bin"));
+    homebrew_bins.push(prefix.join("sbin"));
+    with_brew(curated, homebrew_bins)
+}
+
 #[cfg(test)]
 #[expect(
     clippy::expect_used,
@@ -252,6 +275,30 @@ mod tests {
                 PathBuf::from("/b"),
                 PathBuf::from("/c")
             ]
+        );
+    }
+
+    #[test]
+    fn with_prefix_includes_prefix_bin_and_sbin_after_keg_only() {
+        // Regression test: a live end-to-end install found that the
+        // curated-only tier never contained `/opt/homebrew/bin` itself
+        // (only keg-only opt/<formula>/bin dirs), so `brew` and every
+        // normally-linked formula were unresolvable whenever the
+        // login-shell capture tier was unavailable.
+        let prefix = fake_prefix(&[("bar", true, false)]);
+        let curated = vec![PathBuf::from("/a")];
+
+        let out = with_prefix(curated, prefix.path());
+
+        assert_eq!(
+            out,
+            vec![
+                PathBuf::from("/a"),
+                prefix.path().join("opt/bar/bin"),
+                prefix.path().join("bin"),
+                prefix.path().join("sbin"),
+            ],
+            "keg-only bins must precede prefix bin/sbin: {out:?}"
         );
     }
 }

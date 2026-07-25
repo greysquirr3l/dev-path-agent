@@ -165,10 +165,8 @@ pub(crate) fn compute_path(env: &dyn Env) -> anyhow::Result<PathPlan> {
     let system_dirs: Vec<PathBuf> = SYSTEM_DIRS.iter().map(PathBuf::from).collect();
     let curated = domain::path::build_path(&home, &system_dirs).context("building curated path")?;
 
-    let homebrew_bins = homebrew::detect_prefix()
-        .map(|prefix| homebrew::discover_keg_only_bins(&prefix))
-        .unwrap_or_default();
-    let curated = homebrew::with_brew(curated, homebrew_bins);
+    let curated = homebrew::detect_prefix()
+        .map_or_else(|| curated.clone(), |prefix| homebrew::with_prefix(curated.clone(), &prefix));
 
     let captured_paths: Option<Vec<PathBuf>> = captured
         .as_deref()
