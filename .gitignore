@@ -1,24 +1,94 @@
-# Build artifacts.
+# ── Rust / Cargo ─────────────────────────────────────────────────────────────
+# Cargo.lock IS committed (this is a binary application, not a library —
+# https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html).
 /target
+debug/
 **/*.rs.bk
 Cargo.lock.bak
+*.pdb
 
-# OS / editor junk.
+# ── macOS ────────────────────────────────────────────────────────────────────
 .DS_Store
+.AppleDouble
+.LSOverride
+Icon
+
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# ── Windows ──────────────────────────────────────────────────────────────────
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# ── Linux ────────────────────────────────────────────────────────────────────
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# ── Editors / IDEs ───────────────────────────────────────────────────────────
 *.swp
 *.swo
+*.swn
+*~.nib
+.idea/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+*.sublime-workspace
+*.sublime-project
 
-# Local LaunchAgent install targets — never a source of truth. Catches both
-# the real install path (~/Library/LaunchAgents/, ignored on the user's
-# machine) and test-local equivalents under tempdirs.
+# ── GitHub / CI-local overrides ─────────────────────────────────────────────
+# Local, machine-specific overrides to workflow inputs/secrets; never a
+# source of truth and never meant to be committed.
+.github/*.local.yml
+.github/workflows/*.local.yml
+
+# ── Env / secrets ────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ── Local LaunchAgent install targets ───────────────────────────────────────
+# Never a source of truth. Catches both the real install path
+# (~/Library/LaunchAgents/, ignored on the user's machine) and test-local
+# equivalents under tempdirs.
 **/Library/LaunchAgents/**
 
-# Coraline / VS Code agent metadata. Re-generatable from `.coraline/`.
+# ── Coraline / VS Code agent metadata ───────────────────────────────────────
+# Re-generatable from `.coraline/`.
 .coraline/
 .vscode/
 
-# Wiggum plan + generated artifacts. The plan is the source of truth;
-# AGENTS.md, PROGRESS.md, features.json, and tasks/ are all derived from it.
+# ── Wiggum plan + generated artifacts ───────────────────────────────────────
+# The plan is the source of truth; AGENTS.md, PROGRESS.md, features.json,
+# and tasks/ are all derived from it.
 wiggum-plan.toml
 AGENTS.md
 PROGRESS.md
